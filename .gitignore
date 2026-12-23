@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+# All app state lives here: DB, covers, frames. Never committed.
+/data/
+*.log
+# Your own folders. Made at the first start.
+jav-vr.config.json
+jav-vr.config.json.bak
+jav-vr.config.json.tmp
+.env
+.env.*
+test-results/
+playwright-report/

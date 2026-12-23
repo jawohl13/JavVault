@@ -1,0 +1,83 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/coverage",
+      "!server/test/fixtures/**/*.html",
+      "!data",
+      "!docs/design/*.html",
+      "!jav-vr.config.json"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "always" } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "fs": "SAFETY: use src/fs/readonly-source.ts (library, read-only) or src/fs/app-storage.ts (data dir writes).",
+              "node:fs": "SAFETY: use src/fs/readonly-source.ts (library, read-only) or src/fs/app-storage.ts (data dir writes).",
+              "fs/promises": "SAFETY: use src/fs/readonly-source.ts (library, read-only) or src/fs/app-storage.ts (data dir writes).",
+              "node:fs/promises": "SAFETY: use src/fs/readonly-source.ts (library, read-only) or src/fs/app-storage.ts (data dir writes).",
+              "fs-extra": "SAFETY: not allowed.",
+              "child_process": "SAFETY: spawn external tools only from src/media/*.",
+              "node:child_process": "SAFETY: spawn external tools only from src/media/*.",
+              "module": "SAFETY: createRequire would bypass the fs ban.",
+              "node:module": "SAFETY: createRequire would bypass the fs ban.",
+              "node:sqlite": "SAFETY: open databases only via src/db/db.ts (AppStorage-validated)."
+            }
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["web/src/styles/theme.css"],
+      "linter": { "rules": { "complexity": { "noImportantStyles": "off" } } }
+    },
+    {
+      "includes": ["server/src/fs/**"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    },
+    {
+      "includes": ["server/src/media/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "fs": "SAFETY: use app-storage.",
+                  "node:fs": "SAFETY: use app-storage.",
+                  "fs/promises": "SAFETY: use app-storage.",
+                  "node:fs/promises": "SAFETY: use app-storage.",
+                  "fs-extra": "SAFETY: not allowed.",
+                  "module": "SAFETY: createRequire would bypass the fs ban.",
+                  "node:module": "SAFETY: createRequire would bypass the fs ban.",
+                  "node:sqlite": "SAFETY: open databases only via src/db/db.ts."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["server/test/**"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ]
+}

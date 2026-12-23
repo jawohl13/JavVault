@@ -1,0 +1,27 @@
+{
+  "name": "jav-vr",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "corepack pnpm build && corepack pnpm --filter @jav-vr/server serve",
+    "build": "corepack pnpm --filter @jav-vr/web build",
+    "e2e": "corepack pnpm --filter @jav-vr/web e2e",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "corepack pnpm -r typecheck",
+    "test": "corepack pnpm -r test",
+    "scan": "corepack pnpm --filter @jav-vr/server scan",
+    "scrape": "corepack pnpm --filter @jav-vr/server scrape",
+    "frames": "corepack pnpm --filter @jav-vr/server frames",
+    "sync": "corepack pnpm --filter @jav-vr/server sync",
+    "subtitles": "corepack pnpm --filter @jav-vr/server subtitles",
+    "verify": "corepack pnpm lint && corepack pnpm typecheck && corepack pnpm test --coverage && corepack pnpm build && corepack pnpm e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11"
+  }
+}

@@ -1,0 +1,11 @@
+packages:
+  - server
+  - web
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
+  - sharp
+# jsdom 26 asks for a parse5 with a known problem. Newer ones of jsdom leave spaces out of accessible
+# names, which the tests check.
+overrides:
+  "jsdom@26>parse5": ^8.1.1

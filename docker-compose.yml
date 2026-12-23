@@ -1,0 +1,30 @@
+# JAVVAULT_LIBRARY=/path/to/videos docker compose up -d --build
+# Then open http://127.0.0.1:8737 and choose /library as the folder with your titles.
+services:
+  javvault:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on: [flaresolverr]
+    environment:
+      JAVVR_FLARESOLVERR_URL: http://flaresolverr:8191/v1
+      JAVVR_PORT: ${JAVVAULT_PORT:-8737}
+      JAVVR_HEADSET_PORT: ${JAVVAULT_DEVICE_PORT:-8738}
+      # The address of this computer on the home network, shown to phones and headsets.
+      JAVVR_LAN_ADDRESS: ${JAVVAULT_LAN_ADDRESS:-}
+    ports:
+      # Keep 127.0.0.1: this page has no sign-in, so only this computer may open it.
+      - 127.0.0.1:${JAVVAULT_PORT:-8737}:${JAVVAULT_PORT:-8737}
+      # Phones and headsets; nothing answers here until it is turned on in Settings, with a PIN.
+      - ${JAVVAULT_DEVICE_PORT:-8738}:${JAVVAULT_DEVICE_PORT:-8738}
+    volumes:
+      - javvault:/config
+      - ${JAVVAULT_LIBRARY:?Set JAVVAULT_LIBRARY to the folder with your videos}:/library:ro
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: warning
+volumes:
+  javvault:

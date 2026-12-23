@@ -1,0 +1,1011 @@
+@import "tailwindcss";
+
+/* <html data-theme="…"> is set before first paint by public/theme.js, and kept up to date by
+   useDocumentPrefs. The themes are listed in lib/themes.ts. */
+@custom-variant dark (
+  &:where(
+    [data-theme="dark"],
+    [data-theme="dark"] *,
+    [data-theme="tomorrow"],
+    [data-theme="tomorrow"] *
+  )
+);
+
+@theme {
+  --color-*: initial; /* closed palette: only our tokens exist */
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Projection Booth (dark, default) */
+  --color-bg: #110f0d;
+  --color-surface-1: #1a1714;
+  --color-surface-2: #231f1b;
+  --color-surface-3: #2a2520;
+  --color-overlay: rgb(10 8 6 / 0.72);
+  --color-border: #3a342d;
+  --color-border-strong: #7a6f62;
+  --color-text: #e6ddce;
+  --color-text-muted: #b5ab9b;
+  --color-text-faint: #8f8576;
+  --color-accent: #f2a541;
+  --color-accent-hover: #ffba5e;
+  --color-accent-text: #f2a541;
+  --color-accent-tint: #33240f;
+  --color-on-accent: #1a1208;
+  --color-focus: #f2a541;
+  --color-success: #86c79c;
+  --color-danger: #f27d72;
+  --color-danger-tint: #3a1d19;
+  --color-info: #8dbfe6;
+  --color-skeleton: #231f1b;
+  --color-frame-matte: #050403; /* frame tiles: blends fisheye black corners (both themes) */
+
+  --font-display: "Shippori Mincho B1", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+  --font-sans: "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --font-mono: "M PLUS 1 Code Variable", "M PLUS 1 Code", "BIZ UDGothic", ui-monospace, monospace;
+
+  --text-label: 0.75rem;
+  --text-label--line-height: 1;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.55;
+  --text-md: 1.0625rem;
+  --text-md--line-height: 1.7;
+  --text-lg: 1.375rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 2rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 3rem;
+  --text-2xl--line-height: 1.1;
+
+  --spacing: 0.25rem;
+
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-2: 0 0 0 1px var(--color-border), 0 12px 32px -8px rgb(0 0 0 / 0.7);
+  --shadow-glow: 0 0 0 1px rgb(242 165 65 / 0.35), 0 10px 28px -8px rgb(242 165 65 / 0.28);
+  --shadow-cover: inset 0 0 0 1px rgb(255 240 220 / 0.06);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+
+  /* Busy, without knowing how long it takes. */
+  --animate-seek: seek 1.6s ease-in-out infinite alternate;
+  @keyframes seek {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  --animate-rise: rise var(--duration-base) var(--ease-out) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Dark: the same look as today. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #110f0d;
+  --color-surface-1: #1a1714;
+  --color-surface-2: #231f1b;
+  --color-surface-3: #2a2520;
+  --color-overlay: rgb(10 8 6 / 0.72);
+  --color-border: #3a342d;
+  --color-border-strong: #7a6f62;
+  --color-text: #e6ddce;
+  --color-text-muted: #b5ab9b;
+  --color-text-faint: #8f8576;
+  --color-accent: #f2a541;
+  --color-accent-hover: #ffba5e;
+  --color-accent-text: #f2a541;
+  --color-accent-tint: #33240f;
+  --color-on-accent: #1a1208;
+  --color-focus: #f2a541;
+  --color-success: #86c79c;
+  --color-danger: #f27d72;
+  --color-danger-tint: #3a1d19;
+  --color-info: #8dbfe6;
+  --color-skeleton: #231f1b;
+  --shadow-2: 0 0 0 1px var(--color-border), 0 12px 32px -8px rgb(0 0 0 / 0.7);
+  --shadow-glow: 0 0 0 1px rgb(242 165 65 / 0.35), 0 10px 28px -8px rgb(242 165 65 / 0.28);
+  --shadow-cover: inset 0 0 0 1px rgb(255 240 220 / 0.06);
+  --page-image:
+    radial-gradient(120% 60% at 50% -10%, rgb(242 165 65 / 0.06), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");
+  --primary-edge: transparent;
+  --lamp: #f2a541;
+  --backdrop-tone: saturate(1.2) brightness(0.45);
+  --backdrop-strength: 0.35;
+}
+
+/* Matinee (light). Utilities read var(--color-*), so overriding the vars re-themes everything. */
+[data-theme="light"] {
+  --color-bg: #f5efe4;
+  --color-surface-1: #fffcf6;
+  --color-surface-2: #efe8dc;
+  --color-surface-3: #eae2d4;
+  --color-overlay: rgb(31 26 21 / 0.5);
+  --color-border: #ddd3c3;
+  --color-border-strong: #8e8272;
+  --color-text: #1f1a15;
+  --color-text-muted: #5a5045;
+  --color-text-faint: #706456;
+  --color-accent: #e8962f;
+  --color-accent-hover: #f0a445;
+  --color-accent-text: #945200;
+  --color-accent-tint: #fbebd3;
+  --color-on-accent: #1a1208;
+  --color-focus: #9a5600;
+  --color-success: #256b40;
+  --color-danger: #b3362b;
+  --color-danger-tint: #fbe6e2;
+  --color-info: #22628f;
+  --color-skeleton: #eae2d4;
+  --shadow-2: 0 0 0 1px var(--color-border), 0 12px 32px -10px rgb(60 40 20 / 0.25);
+  --shadow-glow: 0 0 0 1px rgb(154 86 0 / 0.4), 0 10px 24px -10px rgb(154 86 0 / 0.3);
+  --shadow-cover: inset 0 0 0 1px rgb(31 26 21 / 0.08);
+  color-scheme: light;
+  --page-image: none;
+  --primary-edge: var(--color-accent-text);
+  --lamp: #f2a541;
+  --backdrop-tone: saturate(1.1) brightness(1.1);
+  --backdrop-strength: 0.22;
+}
+
+/* A preview in Settings can be dark or light inside any other theme. */
+[data-theme="dark"],
+[data-theme="light"] {
+  --font-display: "Shippori Mincho B1", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+  --font-sans: "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --title: initial; /* "not set": headings keep the colour of the text around them */
+  --mark: initial;
+  --heading: initial;
+  --link-hover: initial;
+}
+
+/* Named after the themes of 4chan; see docs/design/themes-and-settings.md for where the colours
+   come from and their contrast. */
+[data-theme="yotsuba"] {
+  color-scheme: light;
+  --color-bg: #ffffee;
+  --color-surface-1: #f0e0d6;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #f7ece2;
+  --color-overlay: rgb(64 0 0 / 0.45);
+  --color-border: #d9bfb7;
+  --color-border-strong: #a5665a;
+  --color-text: #800000;
+  --color-text-muted: #7d3a2c;
+  --color-text-faint: #8a4a3a;
+  --color-accent: #eeaa88;
+  --color-accent-hover: #f4bda0;
+  --color-accent-text: #0000ee;
+  --color-accent-tint: #f0c0b0;
+  --color-on-accent: #800000;
+  --color-focus: #0000ee;
+  --color-success: #0f6339;
+  --color-danger: #b80f04;
+  --color-danger-tint: #f6dcdc;
+  --color-info: #000080;
+  --color-skeleton: #f0e0d6;
+  --font-display:
+    Tahoma, Verdana, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --font-sans:
+    Arial, Helvetica, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 2px;
+  --radius-lg: 0px;
+  --shadow-2: 0 0 0 1px var(--color-border), 0 8px 20px -8px rgb(128 0 0 / 0.35);
+  --shadow-glow: 0 0 0 2px #eeaa88, 0 8px 18px -8px rgb(128 0 0 / 0.45);
+  --shadow-cover: inset 0 0 0 1px rgb(128 0 0 / 0.12);
+  --page-image: linear-gradient(#fed6af, #ffffee var(--fade, 200px));
+  --title: #800000;
+  --mark: #800000;
+  --heading: #b80f04;
+  --link-hover: #c00000;
+  --primary-edge: #880000;
+  --lamp: #eeaa88;
+  --backdrop-tone: saturate(1.1) brightness(1.1);
+  --backdrop-strength: 0.22;
+}
+
+[data-theme="yotsuba-b"] {
+  color-scheme: light;
+  --color-bg: #eef2ff;
+  --color-surface-1: #d6daf0;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #e2e6f8;
+  --color-overlay: rgb(15 12 60 / 0.45);
+  --color-border: #b7c5d9;
+  --color-border-strong: #6a7299;
+  --color-text: #000000;
+  --color-text-muted: #3a3d5c;
+  --color-text-faint: #4c5075;
+  --color-accent: #9988ee;
+  --color-accent-hover: #ab9df2;
+  --color-accent-text: #34345c;
+  --color-accent-tint: #d6bad0;
+  --color-on-accent: #000000;
+  --color-focus: #34345c;
+  --color-success: #0f6339;
+  --color-danger: #af0a0f;
+  --color-danger-tint: #f3dbe2;
+  --color-info: #0f0c5d;
+  --color-skeleton: #d6daf0;
+  --font-display:
+    Tahoma, Verdana, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --font-sans:
+    Arial, Helvetica, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 2px;
+  --radius-lg: 0px;
+  --shadow-2: 0 0 0 1px var(--color-border), 0 8px 20px -8px rgb(15 12 93 / 0.35);
+  --shadow-glow: 0 0 0 2px #9988ee, 0 8px 18px -8px rgb(15 12 93 / 0.45);
+  --shadow-cover: inset 0 0 0 1px rgb(15 12 93 / 0.12);
+  --page-image: linear-gradient(#d1d5ee, #eef2ff var(--fade, 200px));
+  --title: #af0a0f;
+  --mark: #0f0c5d;
+  --heading: #0f0c5d;
+  --link-hover: #b80000;
+  --primary-edge: #000000;
+  --lamp: #ab9df2;
+  --backdrop-tone: saturate(1.1) brightness(1.1);
+  --backdrop-strength: 0.22;
+}
+
+[data-theme="futaba"] {
+  color-scheme: light;
+  --color-bg: #ffffee;
+  --color-surface-1: #f0e0d6;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #f0e0d6;
+  --color-overlay: rgb(64 0 0 / 0.45);
+  --color-border: #dcc3b4;
+  --color-border-strong: #a5665a;
+  --color-text: #800000;
+  --color-text-muted: #7d3a2c;
+  --color-text-faint: #8a4a3a;
+  --color-accent: #eeaa88;
+  --color-accent-hover: #f4bda0;
+  --color-accent-text: #0000ee;
+  --color-accent-tint: #f0c0b0;
+  --color-on-accent: #800000;
+  --color-focus: #0000ee;
+  --color-success: #0f6339;
+  --color-danger: #b80f04;
+  --color-danger-tint: #f6dcdc;
+  --color-info: #000080;
+  --color-skeleton: #f0e0d6;
+  --font-display:
+    "Times New Roman", Times, "Shippori Mincho B1", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN",
+    serif;
+  --font-sans:
+    "Times New Roman", Times, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo",
+    serif;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-2: 0 0 0 1px #800000;
+  --shadow-glow: 0 0 0 2px #800000;
+  --shadow-cover: none;
+  --page-image: none;
+  --title: #800000;
+  --mark: #800000;
+  --heading: #800000;
+  --link-hover: #c00000;
+  --primary-edge: #880000;
+  --lamp: #eeaa88;
+  --backdrop-tone: saturate(1.1) brightness(1.1);
+  --backdrop-strength: 0.22;
+}
+
+[data-theme="burichan"] {
+  color-scheme: light;
+  --color-bg: #eef2ff;
+  --color-surface-1: #d6daf0;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #d6daf0;
+  --color-overlay: rgb(15 12 60 / 0.45);
+  --color-border: #b9c0de;
+  --color-border-strong: #6a7299;
+  --color-text: #000000;
+  --color-text-muted: #3a3d5c;
+  --color-text-faint: #4c5075;
+  --color-accent: #9988ee;
+  --color-accent-hover: #ab9df2;
+  --color-accent-text: #34345c;
+  --color-accent-tint: #d6bad0;
+  --color-on-accent: #000000;
+  --color-focus: #34345c;
+  --color-success: #0f6339;
+  --color-danger: #af0a0f;
+  --color-danger-tint: #f3dbe2;
+  --color-info: #0f0c5d;
+  --color-skeleton: #d6daf0;
+  --font-display:
+    "Times New Roman", Times, "Shippori Mincho B1", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN",
+    serif;
+  --font-sans:
+    "Times New Roman", Times, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo",
+    serif;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-2: 0 0 0 1px #34345c;
+  --shadow-glow: 0 0 0 2px #34345c;
+  --shadow-cover: none;
+  --page-image: none;
+  --title: #af0a0f;
+  --mark: #af0a0f;
+  --heading: #0f0c5d;
+  --link-hover: #b80000;
+  --primary-edge: #000000;
+  --lamp: #ab9df2;
+  --backdrop-tone: saturate(1.1) brightness(1.1);
+  --backdrop-strength: 0.22;
+}
+
+[data-theme="tomorrow"] {
+  color-scheme: dark;
+  --color-bg: #1d1f21;
+  --color-surface-1: #282a2e;
+  --color-surface-2: #17191b;
+  --color-surface-3: #2f3237;
+  --color-overlay: rgb(10 11 12 / 0.72);
+  --color-border: #3b3f45;
+  --color-border-strong: #7c828a;
+  --color-text: #c5c8c6;
+  --color-text-muted: #b0b4b2;
+  --color-text-faint: #9ea2a0;
+  --color-accent: #81a2be;
+  --color-accent-hover: #9dbad2;
+  --color-accent-text: #8fb0cc;
+  --color-accent-tint: #263442;
+  --color-on-accent: #16181a;
+  --color-focus: #81a2be;
+  --color-success: #b5bd68;
+  --color-danger: #e88f8f;
+  --color-danger-tint: #3a171c;
+  --color-info: #8abeb7;
+  --color-skeleton: #282a2e;
+  --font-display:
+    Tahoma, Verdana, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --font-sans:
+    Arial, Helvetica, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --shadow-2: 0 0 0 1px var(--color-border), 0 12px 32px -8px rgb(0 0 0 / 0.7);
+  --shadow-glow: 0 0 0 2px #81a2be, 0 10px 28px -8px rgb(0 0 0 / 0.7);
+  --shadow-cover: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --page-image: none;
+  --title: #c5c8c6;
+  --mark: #c5c8c6;
+  --heading: #b294bb;
+  --link-hover: #b5d0e6;
+  --primary-edge: transparent;
+  --lamp: #8fb0cc;
+  --backdrop-tone: saturate(1.2) brightness(0.45);
+  --backdrop-strength: 0.35;
+}
+
+[data-theme="photon"] {
+  color-scheme: light;
+  --color-bg: #eeeeee;
+  --color-surface-1: #dddddd;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #e6e6e6;
+  --color-overlay: rgb(20 20 20 / 0.5);
+  --color-border: #c4c4c4;
+  --color-border-strong: #777777;
+  --color-text: #333333;
+  --color-text-muted: #484848;
+  --color-text-faint: #565656;
+  --color-accent: #ff6600;
+  --color-accent-hover: #ff8533;
+  --color-accent-text: #a33a00;
+  --color-accent-tint: #ffe0cc;
+  --color-on-accent: #1a0a00;
+  --color-focus: #004a99;
+  --color-success: #0f6339;
+  --color-danger: #b01818;
+  --color-danger-tint: #f0d6d6;
+  --color-info: #004a99;
+  --color-skeleton: #dddddd;
+  --font-display:
+    Tahoma, Verdana, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --font-sans:
+    Arial, Helvetica, "Zen Kaku Gothic New", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --shadow-2: 0 0 0 1px var(--color-border), 0 10px 24px -10px rgb(0 0 0 / 0.35);
+  --shadow-glow: 0 0 0 2px #ff6600, 0 8px 18px -8px rgb(0 0 0 / 0.4);
+  --shadow-cover: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  --page-image: none;
+  --title: #004a99;
+  --mark: #004a99;
+  --heading: #004a99;
+  --link-hover: #8a2500;
+  --primary-edge: #a33a00;
+  --lamp: #ff8533;
+  --backdrop-tone: saturate(1.1) brightness(1.1);
+  --backdrop-strength: 0.22;
+}
+
+/* Focus ring: 2px lamp ring with a 2px bg-coloured gap, readable over any cover image */
+/* Headings and panels that only get focus from code (tabindex -1) show no ring. */
+:where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--page-image, none) fixed var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  select,
+  summary {
+    cursor: pointer;
+  }
+  h1,
+  h2,
+  .title {
+    text-wrap: balance;
+    font-feature-settings: "palt";
+  }
+  :lang(ja) {
+    line-break: strict;
+    word-break: auto-phrase;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  * {
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+  dialog {
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(5 4 3 / 0.92);
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border-strong px-4 text-text transition-colors duration-140 whitespace-nowrap;
+  }
+  .btn:hover {
+    @apply border-accent bg-surface-2;
+  }
+  .btn-primary {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-md bg-accent px-5 font-bold text-on-accent transition-colors duration-140 whitespace-nowrap;
+    border: 1px solid var(--primary-edge);
+  }
+  .btn-primary:hover {
+    @apply bg-accent-hover;
+  }
+  .btn:active,
+  .btn-primary:active {
+    transform: translateY(1px);
+  }
+  .btn[disabled],
+  .btn-primary[disabled] {
+    @apply cursor-not-allowed opacity-40;
+  }
+  .btn-text {
+    @apply inline-flex min-h-6 items-center gap-1.5 text-accent-text underline-offset-4 hover:underline;
+  }
+  .btn-icon {
+    @apply inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border text-text-muted transition-colors duration-140 hover:border-border-strong hover:text-text;
+  }
+  .btn-icon[aria-pressed="true"] {
+    @apply border-accent bg-accent-tint text-accent-text;
+  }
+  .badge {
+    @apply inline-flex h-5 items-center rounded-xs border border-border-strong px-1.5 font-mono text-label font-medium whitespace-nowrap text-text-muted;
+  }
+  .caps {
+    @apply font-mono text-label font-bold tracking-[0.12em] text-text-faint uppercase;
+  }
+  .popover {
+    @apply rounded-lg bg-surface-3 shadow-2;
+  }
+}
+
+/* Film-leader pattern behind titles without a cover. */
+.leader {
+  background-color: var(--color-surface-2);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 10px,
+    rgb(255 240 220 / 0.03) 10px 11px
+  );
+}
+
+/* Discreet mode: one key blurs every picture. */
+.pic {
+  transition: filter 120ms;
+}
+[data-discreet] .pic {
+  filter: blur(24px) saturate(0.5);
+}
+[data-discreet] .reveal .pic {
+  filter: none;
+}
+
+.detail-backdrop {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 420px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(48px) var(--backdrop-tone);
+  opacity: var(--backdrop-strength);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  pointer-events: none;
+}
+
+/* Choosing titles. These lie on top of covers, so only their light (--lamp) follows the theme. */
+.tick,
+.cover-label,
+.cover-open {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #e6ddce;
+}
+.tick {
+  top: 10px;
+  left: 10px;
+  width: 28px;
+  height: 28px;
+  background: rgb(5 4 3 / 0.72);
+  border: 2px solid currentColor;
+  border-radius: var(--radius-sm);
+}
+.tick[data-on="true"] {
+  color: #1a1208;
+  background: var(--lamp);
+}
+/* Inside the cover; the focus ring is outside, with a gap. */
+.tick-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--radius-sm);
+  box-shadow:
+    inset 0 0 0 4px var(--lamp),
+    inset 0 0 0 6px rgb(5 4 3 / 0.8);
+}
+.cover-label {
+  top: 10px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  height: 28px;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  background: #0e0c0a;
+  border-radius: var(--radius-xs);
+}
+.cover-open {
+  right: 8px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: var(--text-sm);
+  background: #0e0c0a;
+  border: 1px solid #7a6f62;
+  border-radius: var(--radius-md);
+}
+
+/* Contact sheet: "Fit" sizes tiles so the whole 3×4 sheet is visible without scrolling. */
+.sheet-area {
+  container-type: size;
+}
+.sheet-fit {
+  --gap: 8px;
+  --rows: 4;
+  --tile: min(
+    calc((100cqw - 2 * var(--gap)) / 3),
+    calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows) * var(--aspect))
+  );
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(3, var(--tile));
+  justify-content: center;
+}
+
+/* ── Phones and tablets (data-remote is set by the server; the app on the PC never has it) ── */
+
+[data-remote],
+[data-remote] body,
+[data-remote] #root {
+  height: 100dvh;
+  overscroll-behavior: none;
+}
+[data-remote] {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+/* iPhones zoom in on a field with smaller text. */
+[data-remote] :is(input, select) {
+  font-size: 1rem;
+}
+[data-remote] :is(.btn, .btn-text, .filter-row, select, input[type="search"]) {
+  min-height: 44px;
+}
+[data-remote] .btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-remote] .btn-icon[disabled] {
+  opacity: 0.4;
+}
+[data-remote] .remote-facts :is(dt, dd) {
+  align-content: center;
+}
+[data-remote] fieldset label:has(> input[name="density"]) {
+  width: 44px;
+  height: 42px;
+}
+[data-remote] .chip {
+  height: 44px;
+  padding-right: 0;
+}
+[data-remote] .chip button {
+  width: 44px;
+  height: 44px;
+}
+[data-remote] .toasts {
+  right: 16px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+/* The messages would lie exactly over the button of the bar. */
+body:has([data-testid="select-bar"]) .toasts {
+  bottom: 96px;
+}
+/* Not on screen: the picture in the app switcher. */
+[data-away] :is(.pic, video, .detail-backdrop) {
+  filter: blur(40px) saturate(0.4) !important;
+  transition: none;
+}
+
+.panel {
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  margin: auto 0 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface-3);
+  box-shadow: var(--shadow-2);
+}
+.panel .caps {
+  color: var(--color-text-muted); /* the fainter one has too little contrast on a panel */
+}
+.panel::backdrop {
+  background: var(--color-overlay);
+}
+.panel-full {
+  height: 100dvh;
+  max-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  border-radius: 0;
+}
+.panel-full > div {
+  height: 100%;
+}
+@media (width >= 640px) and (height >= 500px) {
+  .panel {
+    width: min(480px, calc(100% - 48px));
+    margin: auto;
+    border-radius: var(--radius-lg);
+  }
+  .panel-full {
+    height: auto;
+    max-height: 85dvh;
+  }
+}
+
+/* The player shows one eye: `--eye` is the shape of that eye's picture (width / height). */
+.player-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background: #000;
+}
+.player-eye {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, 100cqh * var(--eye));
+  aspect-ratio: var(--eye);
+  overflow: hidden;
+  translate: -50% -50%;
+}
+.player-stage[data-view="fill"] .player-eye {
+  width: max(100cqw, 100cqh * var(--eye));
+}
+.player-eye video {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: fill;
+}
+.player-eye[data-layout="sbs"] video {
+  width: 200%;
+}
+.player-eye[data-layout="ou"] video {
+  height: 200%;
+}
+
+/* Always light on dark: they lie over the video in every theme. */
+.player-bar {
+  padding-right: calc(12px + env(safe-area-inset-right));
+  padding-left: calc(12px + env(safe-area-inset-left));
+  background: rgb(5 4 3 / 0.72);
+}
+.player-button,
+.player-text {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 48px;
+  color: #e6ddce;
+  background: rgb(5 4 3 / 0.6);
+  border-radius: var(--radius-md);
+}
+.player-text {
+  padding: 0 14px;
+  border: 1px solid #7a6f62;
+}
+[data-visible="true"] :is(button, input) {
+  pointer-events: auto;
+}
+.player-seek {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  accent-color: var(--lamp);
+}
+.player-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  text-align: left;
+  border-radius: var(--radius-md);
+}
+.player-row:is([aria-current="true"], [aria-pressed="true"]) {
+  color: var(--color-accent-text);
+  background: var(--color-accent-tint);
+}
+
+/* ── Settings ── */
+@layer components {
+  .settings-layout {
+    @apply min-[1100px]:grid min-[1100px]:max-w-260 min-[1100px]:grid-cols-[13.5rem_minmax(0,1fr)] min-[1100px]:gap-10 min-[1100px]:pt-3;
+  }
+  /* Narrow: a row that stays on top and scrolls sideways. Wide: a column on the left. */
+  .section-index {
+    @apply sticky top-0 z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 py-1 sm:-mx-6 sm:px-6;
+  }
+  .section-group {
+    @apply flex gap-1;
+  }
+  .section-link {
+    @apply flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm whitespace-nowrap text-text-muted no-underline hover:bg-surface-2 hover:text-text;
+  }
+  .section-link[aria-current] {
+    @apply bg-accent-tint font-bold text-accent-text;
+  }
+  .card {
+    @apply rounded-lg border border-border bg-surface-1;
+  }
+  .card > * + * {
+    border-top: 1px solid var(--color-border);
+  }
+  /* One setting. `setting-side`: the control stands on the right when there is room. */
+  .setting {
+    @apply grid gap-x-8 gap-y-3 px-4 py-4 sm:px-5;
+  }
+  .setting-help {
+    @apply mt-0.5 mb-0 max-w-[62ch] text-sm text-text-muted;
+  }
+  @media (width >= 640px) {
+    .setting-side {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+  }
+
+  .theme-tile {
+    @apply relative block cursor-pointer overflow-hidden rounded-md border border-border-strong bg-surface-2;
+  }
+  .theme-tile:has(:checked) {
+    outline: 2px solid var(--color-accent-text);
+  }
+  .theme-tile:has(:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-bg);
+  }
+  .theme-tile input:focus-visible {
+    outline: none; /* the ring is round the tile */
+    box-shadow: none;
+  }
+  /* Has a data-theme of its own, so every token in it is that theme's. */
+  .theme-swatch {
+    --fade: 56px;
+    @apply grid h-20 grid-flow-col items-center justify-center gap-3 px-2 font-sans text-text;
+    background: var(--page-image, none) var(--color-bg);
+  }
+  .theme-swatch-small {
+    @apply h-14 gap-2;
+  }
+  .theme-swatch > svg {
+    color: var(--mark, var(--color-text));
+  }
+  .swatch-post {
+    @apply grid w-17 gap-1.5 rounded-lg border border-border bg-surface-1 p-2;
+  }
+  .theme-swatch-small .swatch-post {
+    @apply w-10 p-1.5;
+  }
+  .swatch-post b {
+    @apply text-sm leading-none;
+    color: var(--heading, var(--color-text));
+  }
+  .swatch-post i {
+    @apply h-1 bg-text-muted;
+  }
+  .swatch-post i + i {
+    @apply w-2/3 bg-accent-text;
+  }
+}
+@media (width >= 1100px) {
+  .section-index {
+    top: 24px;
+    display: grid;
+    gap: 16px;
+    align-self: start;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none !important;
+    border: 0;
+  }
+  .section-group {
+    display: grid;
+    gap: 2px;
+  }
+  .section-link {
+    height: 36px;
+  }
+}
+
+/* ── Theme details: colours and shapes a token can't carry ── */
+h1 {
+  color: var(--title, inherit);
+}
+h2 {
+  color: var(--heading, inherit);
+}
+.mark {
+  color: var(--mark, inherit);
+}
+.btn-text:hover {
+  color: var(--link-hover, var(--color-accent-text));
+}
+/* The 4chan titles are tight Tahoma. Never tighten Japanese. */
+:is([data-theme^="yotsuba"], [data-theme="tomorrow"], [data-theme="photon"]) h1:not(:lang(ja)) {
+  letter-spacing: -0.03em;
+}
+/* Small capitals on a monospace are JavVault's own voice; these themes use plain bold labels. */
+:is([data-theme^="yotsuba"], [data-theme="futaba"], [data-theme="burichan"], [data-theme="photon"])
+  .caps {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+/* A reply on Yotsuba has only a right and a bottom edge; on Futaba it has none. */
+[data-theme^="yotsuba"] .card {
+  border-width: 0 1px 1px 0;
+}
+:is([data-theme="futaba"], [data-theme="burichan"]) .card {
+  border-color: transparent;
+}
+/* Futaba and Burichan: Times, underlined links, raised buttons. */
+:is([data-theme="futaba"], [data-theme="burichan"]) {
+  & body {
+    font-size-adjust: 0.48; /* Times looks small; this enlarges the letters, not the lines */
+  }
+  & :is(.font-mono, .badge, kbd) {
+    font-size-adjust: none;
+  }
+  & .btn-text {
+    text-decoration: underline;
+  }
+  & :is(.btn, .btn-primary, .btn-icon) {
+    border: 2px outset var(--color-border-strong);
+  }
+  & .btn {
+    background: var(--color-surface-3);
+  }
+  & :is(.btn, .btn-primary, .btn-icon):is(:active, [aria-pressed="true"]) {
+    border-style: inset;
+  }
+}
+/* Bars that stay on screen while the page scrolls: the same fade as the page, in the same place. */
+.page-bar {
+  background: var(--page-image, none) fixed var(--color-bg);
+}
+[data-theme="dark"] .page-bar,
+[data-theme="light"] .page-bar {
+  background: color-mix(in srgb, var(--color-bg) 95%, transparent);
+}

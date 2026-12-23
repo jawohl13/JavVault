@@ -1,0 +1,10 @@
+{
+  "status": "ok",
+  "message": "Challenge not detected!",
+  "solution": {
+    "status": 200,
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+    "cookies": [],
+    "response": "<html><head></head><body><pre>{\"content_id\":\"abc00001\",\"title_en\":\"Fixture &amp; test\"}</pre></body></html>"
+  }
+}
