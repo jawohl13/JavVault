@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppStorage, UnsafeWriteError } from '../src/fs/app-storage.js';
 import { type LibraryFolder, readFolders } from '../src/fs/config.js';
 import { OutsideLibraryError, ReadonlySource } from '../src/fs/readonly-source.js';
+import type { SubtitleSettings } from '../src/fs/settings.js';
 import { SubtitleWriteError, saveSubtitles } from '../src/fs/subtitle-writer.js';
 import { makeSubtitles, type SubtitleTools } from '../src/pipeline/subtitles.js';
 import { parseCues } from '../src/server/media.js';
@@ -385,7 +386,7 @@ describe('Subtitles of a video', () => {
       );
       return { code: 0, log: 'log' };
     };
-  let how: { command?: string; model?: string };
+  let how: Partial<SubtitleSettings>;
   const make = (more: Partial<LibraryFolder> = {}, again = false) => {
     const cfg = { ...config(more), subtitles: { enabled: true, stopped: false, ...how } };
     return makeSubtitles({ cfg, src: new ReadonlySource([library]), storage, tools, again }, video);
@@ -398,6 +399,8 @@ describe('Subtitles of a video', () => {
       transcribe: vi.fn(whisper({ state: 'done' })),
       checkTranslator: vi.fn(async () => undefined),
       translate: vi.fn(async (lines: readonly string[]) => lines.map((_, i) => `Line ${i + 1}`)),
+      checkCloud: vi.fn(async () => undefined),
+      translateInCloud: vi.fn(async (cues: readonly unknown[]) => cues.map(() => 'Cloud')),
     };
   });
 
@@ -413,6 +416,7 @@ describe('Subtitles of a video', () => {
       'ja.srt',
       'made-with.txt',
       'state.json',
+      'translated-by.txt',
       'warnings.json',
       'whisperjav.log',
     ]);
@@ -682,6 +686,26 @@ describe('Subtitles of a video', () => {
     expect(tools.transcribe).toHaveBeenCalledTimes(2);
     await again('whisperjav --mode faster');
     expect(tools.transcribe).toHaveBeenCalledTimes(3);
+  });
+
+  it('lets the chosen cloud service translate', async () => {
+    how = { provider: 'gemini', cloud: { gemini: { key: 'secret-key' } } };
+    expect(await make()).toMatchObject({ status: 'done', lines: 2 });
+    const cloud = { id: 'gemini', key: 'secret-key', model: 'gemini-3.6-flash' };
+    expect(tools.checkCloud).toHaveBeenCalledWith(cloud);
+    expect(tools.translateInCloud).toHaveBeenCalledWith(
+      [expect.anything(), expect.anything()],
+      expect.objectContaining({ cloud }),
+    );
+    expect(tools.checkTranslator).not.toHaveBeenCalled();
+    expect(tools.translate).not.toHaveBeenCalled();
+    expect(readFileSync(path.join(dir, 'GAG-001.srt'), 'utf8')).toContain('Cloud');
+    // Another translator can use the same Japanese; the same one gets new.
+    how = {};
+    await make({}, true);
+    expect(tools.transcribe).toHaveBeenCalledTimes(1);
+    await make({}, true);
+    expect(tools.transcribe).toHaveBeenCalledTimes(2);
   });
 
   it('may only delete the working files', async () => {

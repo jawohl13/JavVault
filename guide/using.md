@@ -49,7 +49,7 @@ JavVault has 8 themes. Choose one in Settings, under Appearance.
 ![The queue: some videos are done, one is being translated and the rest are waiting](../screenshots/queue.webp)
 
 JavVault can listen to a Japanese video, translate it and save the result beside it: `GAG-001.mp4` gets
-`GAG-001.srt`. Everything happens on your PC. It is for Windows only and off at first.
+`GAG-001.srt`. Everything happens on your PC, unless you choose a cloud service to translate. It is for Windows only and off at first.
 
 1. Install [WhisperJAV](https://github.com/meizhong986/WhisperJAV) and [Ollama](https://ollama.com).
 2. Turn on **English subtitles** in Settings. It says what is still missing and can download the translator
@@ -69,6 +69,10 @@ restart.
 - **Choosing many titles:** Shift+click takes a range, Ctrl+A takes all.
 - **Your own setup:** Settings takes your own WhisperJAV command and any other Ollama model, with a button to
   test it. JavVault leaves out options it decides itself, like `--output-dir`.
+- **Cloud AI:** under **Translator** you can choose DeepSeek, Gemini, Claude, GPT, OpenRouter, GLM, Groq,
+  OpenCode or DeepL instead of Ollama, and enter your own API key. They then get the Japanese text. They can
+  charge for it, and some refuse adult text. DeepL API Free is free up to 500,000 characters a month; Settings
+  shows how many are used.
 - **Command line:** `corepack pnpm subtitles "E:\path\to\title"`
 
 </details>
@@ -128,5 +132,8 @@ when a folder is suddenly empty or more than 10% of the library would disappear.
   again. The port for other devices is set there too, with `headsetPort`.
 - **Details and covers** come from r18.dev, then JavCodex, JAVLibrary and JavDB. JavVault sends them the IDs it
   looks up.
+
+- **Subtitles** are made on your PC. Only when you choose a cloud service does the Japanese text go to it, without
+  the name of the video. Its API key is saved unencrypted in `settings.json` in the data folder.
 
 Those sites only answer a real browser, so JavVault runs [FlareSolverr](installing.md#flaresolverr) for that.

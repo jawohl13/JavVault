@@ -67,6 +67,9 @@ export function missingProgram(p: SubtitlePrograms | undefined): string | null {
   if (!p) return null;
   if (!p.whisperjav) return 'WhisperJAV isn’t on this PC';
   if (p.translator === 'off') return 'Ollama isn’t running';
+  if (p.translator === 'no-key') {
+    return `${p.cloud.find((c) => c.id === p.provider)?.name} needs an API key`;
+  }
   return p.translator === 'missing' ? 'the translator isn’t on this PC yet' : null;
 }
 

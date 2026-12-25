@@ -34,10 +34,18 @@ beforeEach(async () => {
     scraper: f.scraper(),
     r18: f.r18,
     subtitles: queue,
-    fetchImpl: async (url) =>
-      String(url).endsWith('/api/tags')
+    fetchImpl: async (url, init) => {
+      if (String(url).startsWith('https://api.groq.com/')) {
+        const { Authorization } = (init as { headers: Record<string, string> }).headers;
+        return Authorization === 'Bearer refused-key'
+          ? new Response('', { status: 401 })
+          : Response.json({ data: [{ id: 'other' }, { id: 'whisper-1' }, { id: 'llama' }] });
+      }
+      return String(url).endsWith('/api/tags')
         ? Response.json({ models: [{ name: 'gemma3:4b' }] })
-        : Response.json({ message: { content: 'Hello.' } }),
+        : Response.json({ message: { content: 'Hello.' } });
+    },
+    translateInCloud: async (cues) => cues.map(() => 'Cloud.'),
     checkCommand: async ({ args }) => {
       if (args.includes('--nope')) throw new InvalidSettingError('WhisperJAV doesn’t know --nope.');
     },
@@ -148,7 +156,6 @@ describe('The queue', () => {
   });
 
   it('makes them again for a title that has them, also after a failure and a restart', async () => {
-    const { transcribe, checkTranslator } = tools;
     await call('/add', { titles: ['DSVR-101'] });
     await finished();
     const before = readFileSync(srt('DSVR-101'), 'utf8');
@@ -159,7 +166,7 @@ describe('The queue', () => {
     expect(readFileSync(srt('DSVR-101'), 'utf8')).toBe(before);
 
     await queue.halt();
-    tools = { transcribe, checkTranslator, translate: async (l) => l.map(() => 'Newer') };
+    tools = { ...tools, translate: async (l) => l.map(() => 'Newer') };
     queue = new SubtitleQueue({ ...f.deps, jobs, tools });
     queue.resume();
     queue.retry('all');
@@ -446,6 +453,52 @@ describe('How they are made', () => {
     expect(queue.status()).not.toHaveProperty('command');
     await send(null);
     expect(saved()?.command).toBeUndefined();
+  });
+
+  it('takes a cloud service, checks its key and never hands the key out', async () => {
+    type P = SubtitlePrograms;
+    const send = (body: object) =>
+      app.request('http://127.0.0.1/api/subtitles/change', {
+        method: 'POST',
+        headers: { 'x-jav-vr': '1' },
+        body: JSON.stringify(body),
+      });
+    const mine = (p: P) => p.cloud.find((c) => c.id === 'groq');
+    const chosen = await call<P>('/change', { provider: 'groq' });
+    expect(chosen).toMatchObject({ provider: 'groq', translator: 'no-key' });
+    const account = (more: object) => ({ account: { provider: 'groq', ...more } });
+    for (const bad of [
+      { provider: 'skynet' },
+      { account: { provider: 'skynet', key: 'gsk-12345678' } },
+      account({ key: 'a b' }),
+      account({ key: 'refused-key' }),
+      account({ model: 'no-key-yet' }),
+    ]) {
+      expect((await send(bad)).status).toBe(400);
+    }
+    expect(saved()).toEqual({ enabled: true, stopped: false, provider: 'groq' });
+    const res = await send(account({ key: ' gsk-12345678 ' }));
+    const text = await res.text();
+    expect(text).not.toContain('gsk-');
+    expect(JSON.parse(text)).toMatchObject({ translator: 'ready' });
+    const other = await call<P>('/change', account({ model: 'llama' }));
+    expect(mine(other)).toMatchObject({ hasKey: true, model: 'llama' });
+    expect(await call('/cloud-models')).toEqual({ models: ['llama', 'other'], usage: null });
+    expect(await call('/test', {})).toMatchObject({ lines: [{ en: 'Cloud.' }, {}, {}] });
+    // The key stays for the next time.
+    await call('/change', { provider: null, model: 'gemma3:4b' });
+    expect(saved()).toMatchObject({ cloud: { groq: { key: 'gsk-12345678', model: 'llama' } } });
+    expect(saved()?.provider).toBeUndefined();
+    expect(mine(await call<P>('/change', account({ key: null })))?.hasKey).toBe(false);
+    expect(saved()?.cloud).toEqual({});
+    const damaged = { provider: 'gone', cloud: { gpt: { key: 1 }, glm: { key: 'glm-12345678' } } };
+    const text2 = JSON.stringify({ subtitles: { enabled: true, ...damaged } });
+    writeFileSync(path.join(f.deps.storage.dataDir, 'settings.json'), text2);
+    expect(saved()).toEqual({
+      enabled: true,
+      stopped: false,
+      cloud: { glm: { key: 'glm-12345678' } },
+    });
   });
 
   it('doesn’t test the translator while subtitles are being made', async () => {

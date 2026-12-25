@@ -160,6 +160,8 @@ export async function fixtureLibrary(opts: FixtureOptions = {}) {
       return { code: 0, log: '' };
     },
     translate: async (lines) => lines.map(() => 'Yes'),
+    checkCloud: async () => undefined,
+    translateInCloud: async (cues) => cues.map(() => 'Yes'),
   };
 
   const launched: LaunchCommand[] = [];

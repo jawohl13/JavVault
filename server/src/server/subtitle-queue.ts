@@ -93,6 +93,9 @@ const ref = (v: QueuedVideo): VideoRef => ({
   seconds: v.seconds,
 });
 
+/** undefined takes a setting away. */
+type SettingsPatch = { [K in keyof SubtitleSettings]?: SubtitleSettings[K] | undefined };
+
 export class SubtitleQueue {
   private loop: Promise<void> | null = null;
   /** The video being worked on: until the lock is free again. */
@@ -116,7 +119,7 @@ export class SubtitleQueue {
   }
 
   /** How they are made, from the next video on. Without a value: as JavVault does it by itself. */
-  async change(how: Partial<Record<'command' | 'model', string | undefined>>): Promise<void> {
+  async change(how: SettingsPatch | ((now: SubtitleSettings) => SettingsPatch)): Promise<void> {
     await this.save(how);
     this.wake();
   }
@@ -198,9 +201,12 @@ export class SubtitleQueue {
     else this.interrupt();
   }
 
-  private save(patch: { [K in keyof SubtitleSettings]?: SubtitleSettings[K] | undefined }) {
+  private save(change: SettingsPatch | ((now: SubtitleSettings) => SettingsPatch)) {
     const { storage, cfg } = this.d;
-    return saveSettings(storage, cfg, () => ({ subtitles: { ...this.settings, ...patch } }));
+    return saveSettings(storage, cfg, () => {
+      const now = this.settings;
+      return { subtitles: { ...now, ...(typeof change === 'function' ? change(now) : change) } };
+    });
   }
 
   private interrupt(): void {

@@ -31,6 +31,7 @@ import {
 } from '../fs/config.js';
 import type { ReadonlySource } from '../fs/readonly-source.js';
 import {
+  checkSettings,
   checkUrl,
   InvalidSettingError,
   installedPlayers,
@@ -61,7 +62,22 @@ import { downloadImage, type FetchLike } from '../scrape/images.js';
 import { type LookupHit, Lookups } from '../scrape/lookup.js';
 import type { R18Dev } from '../scrape/r18dev.js';
 import { contentIdsFromFileNames } from '../scrape/runner.js';
+import {
+  chosenCloud,
+  cloudModels,
+  refusedKey,
+  translateInCloud,
+  tryKey,
+} from '../subtitles/cloud.js';
 import { DEFAULT_COMMAND, formatCommand, parseCommand } from '../subtitles/command.js';
+import { type DeeplUsage, deeplUsage } from '../subtitles/deepl.js';
+import {
+  type CloudAccounts,
+  isProvider,
+  PROVIDER_IDS,
+  PROVIDERS,
+  type ProviderId,
+} from '../subtitles/providers.js';
 import {
   downloadTranslator,
   hasModel,
@@ -94,6 +110,8 @@ export interface AppDeps {
   subtitles?: SubtitleQueue;
   /** Replaced in tests. */
   checkCommand?: typeof checkCommand;
+  /** Replaced in tests. */
+  translateInCloud?: typeof translateInCloud;
   /** Injected in tests so nothing is really opened or downloaded. */
   launch?: (cmd: LaunchCommand) => Promise<void>;
   /** Play gives the browser a playlist instead of starting a program. Default: not on Windows. */
@@ -106,9 +124,13 @@ export interface AppDeps {
 /** What making subtitles needs, besides JavVault. */
 export interface SubtitlePrograms {
   whisperjav: boolean;
-  /** Ollama isn't running ('off'), or doesn't have the model ('missing'). */
-  translator: 'ready' | 'missing' | 'off';
+  /** Ollama isn't running ('off'), or doesn't have the model ('missing'); a cloud service: 'no-key'. */
+  translator: 'ready' | 'missing' | 'off' | 'no-key';
   download: { percent: number; error: string | null } | null;
+  /** The cloud service that translates; null: Ollama does. */
+  provider: ProviderId | null;
+  /** What can be chosen, never with the keys themselves. */
+  cloud: CloudService[];
   /** The translator, as Ollama calls it, and all it could use instead. */
   model: string;
   models: string[];
@@ -116,6 +138,22 @@ export interface SubtitlePrograms {
   command: string;
   /** What JavVault uses by itself. */
   defaults: { model: string; command: string };
+}
+
+export interface CloudInfo {
+  models: string[];
+  /** Characters of this month; only DeepL counts those. */
+  usage: DeeplUsage | null;
+}
+
+export interface CloudService {
+  id: ProviderId;
+  name: string;
+  hasKey: boolean;
+  model: string;
+  defaultModel: string;
+  /** The page where the user gets a key. */
+  keysAt: string;
 }
 
 /** Three lines to see how a translator does. */
@@ -556,13 +594,20 @@ export function createApp(deps: AppDeps): Hono {
     const http = deps.fetchImpl as typeof fetch | undefined;
     const downloads = new Map<string, { percent: number; error: string | null }>();
     const programs = async (): Promise<SubtitlePrograms> => {
-      const { model = MODEL, command = DEFAULT_COMMAND } = cfg.subtitles ?? {};
+      const { model = MODEL, command = DEFAULT_COMMAND, provider, cloud } = cfg.subtitles ?? {};
       const models = await installedModels(http);
       const state = models && (hasModel(models, model) ? 'ready' : 'missing');
       return {
         whisperjav: isFile(whisperjavExe(parseCommand(command))),
-        translator: state ?? 'off',
-        download: downloads.get(model) ?? null,
+        translator: provider ? (cloud?.[provider] ? 'ready' : 'no-key') : (state ?? 'off'),
+        download: provider ? null : (downloads.get(model) ?? null),
+        provider: provider ?? null,
+        cloud: PROVIDER_IDS.map((id) => {
+          const { name, model: defaultModel, keysAt } = PROVIDERS[id];
+          const mine = cloud?.[id];
+          const hasKey = mine !== undefined;
+          return { id, name, hasKey, model: mine?.model ?? defaultModel, defaultModel, keysAt };
+        }),
         model,
         models: models ?? [],
         command,
@@ -570,6 +615,14 @@ export function createApp(deps: AppDeps): Hono {
       };
     };
     app.get('/api/subtitles/programs', async (c) => c.json(await programs()));
+    /** What the chosen cloud service says about this key: its models, or what is used of it. */
+    app.get('/api/subtitles/cloud-models', async (c) => {
+      const cloud = chosenCloud(cfg.subtitles);
+      return c.json({
+        models: cloud ? await cloudModels(cloud, http) : [],
+        usage: cloud?.id === 'deepl' && cloud.key ? await deeplUsage(cloud.key, http) : null,
+      } satisfies CloudInfo);
+    });
     app.post('/api/subtitles/download', async (c) => {
       const { model = MODEL } = cfg.subtitles ?? {};
       if (downloads.get(model)?.error !== null) {
@@ -590,7 +643,35 @@ export function createApp(deps: AppDeps): Hono {
       }
       return c.json(await programs(), 202);
     });
-    /** { command?, model? }: a text, or null for JavVault's own. `leftOut`: options it decides. */
+    /** Checks what was entered for a service. Returns how it changes what is saved. */
+    const cloudAccount = async (v: unknown) => {
+      const a = (v ?? {}) as { provider?: unknown; key?: unknown; model?: unknown };
+      const id = a.provider;
+      if (!isProvider(id)) throw new InvalidSettingError('JavVault doesn’t know that service');
+      const key = typeof a.key === 'string' ? a.key.trim() : null;
+      if (key !== null) {
+        // Before it goes into a request.
+        checkSettings({ subtitles: { cloud: { [id]: { key } } } });
+        // Offline it is saved as it is: it is tried again before every video.
+        if ((await tryKey(id, key, http)) === 'refused') {
+          throw new InvalidSettingError(refusedKey(id));
+        }
+      }
+      return (now: CloudAccounts): CloudAccounts => {
+        const { [id]: mine, ...others } = now;
+        if (a.key === null) return others;
+        const next = key ?? mine?.key;
+        if (!next) throw new InvalidSettingError('Enter the API key first');
+        const typed = a.model === undefined ? mine?.model : String(a.model ?? '').trim();
+        const model = typed && typed !== PROVIDERS[id].model ? { model: typed } : {};
+        return { ...others, [id]: { key: next, ...model } };
+      };
+    };
+    /**
+     * { command?, model? }: a text, or null for JavVault's own. `leftOut`: options it decides.
+     * { provider? }: the cloud service that translates, or null for Ollama.
+     * { account?: { provider, key?, model? } }: its API key (null: forget it) and model.
+     */
     app.post('/api/subtitles/change', async (c) => {
       const b = await body(c);
       const how: { command?: string | undefined; model?: string | undefined } = {};
@@ -607,7 +688,16 @@ export function createApp(deps: AppDeps): Hono {
         const model = b.model === null ? MODEL : String(b.model).trim();
         how.model = model === MODEL ? undefined : model;
       }
-      await subtitles.change(how);
+      if (b.provider !== undefined && b.provider !== null && !isProvider(b.provider)) {
+        throw new InvalidSettingError('JavVault doesn’t know that service');
+      }
+      const provider = b.provider as ProviderId | null | undefined;
+      const account = b.account === undefined ? null : await cloudAccount(b.account);
+      await subtitles.change((now) => ({
+        ...how,
+        ...(provider === undefined ? {} : { provider: provider ?? undefined }),
+        ...(account ? { cloud: account(now.cloud ?? {}) } : {}),
+      }));
       return c.json({ ...(await programs()), leftOut });
     });
     app.post('/api/subtitles/test', async (c) => {
@@ -615,9 +705,21 @@ export function createApp(deps: AppDeps): Hono {
       if (subtitles.status().now) {
         return c.json({ error: 'Subtitles are being made. Stop the queue to test it now.' }, 409);
       }
-      const { model = MODEL } = cfg.subtitles ?? {};
+      const { model = MODEL, command = DEFAULT_COMMAND } = cfg.subtitles ?? {};
+      const cloud = chosenCloud(cfg.subtitles);
       try {
-        const en = await translateLines(SAMPLE, { model, ...(http ? { http } : {}) });
+        const en = cloud
+          ? await (deps.translateInCloud ?? translateInCloud)(
+              SAMPLE.map((ja, i) => [i * 4 + 1, i * 4 + 4, ja]),
+              {
+                cloud,
+                command: parseCommand(command),
+                storage,
+                home: 'subtitles/test',
+                ...(http ? { http } : {}),
+              },
+            )
+          : await translateLines(SAMPLE, { model, ...(http ? { http } : {}) });
         const lines = SAMPLE.map((ja, i) => ({ ja, en: en[i] ?? null }));
         return c.json({ lines } satisfies TranslatorTest);
       } catch (err) {

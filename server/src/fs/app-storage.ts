@@ -46,7 +46,7 @@ export class LockedError extends Error {
 }
 
 /** The only things that may ever be deleted: one cache entry, or one video's working files. */
-const REMOVABLE = /^((covers|frames|actresses)\/[^/\\]+|subtitles\/[^/\\]+\/work)$/;
+const REMOVABLE = /^((covers|frames|actresses)\/[^/\\]+|subtitles\/[^/\\]+\/(work|translate))$/;
 /** Images the app may serve: `covers/<key>/x.webp`, `frames/<hash>/x.webp`, `actresses/1.jpg`. */
 const CACHE_IMAGE = /^(covers|frames|actresses)\/([^/\\]+\/)?[^/\\]+\.(webp|jpg)$/;
 
@@ -189,13 +189,13 @@ export class AppStorage {
 
   /**
    * Deletes ONE app cache entry: `covers/<key>`, `frames/<hash>`, `actresses/<file>` or the
-   * working files in `subtitles/<id>/work`. Nothing else is deletable, links are refused (never followed), and the target must pass writable().
+   * working files in `subtitles/<id>/work` and `/translate`. Nothing else is deletable, links are refused (never followed), and the target must pass writable().
    */
   async removeCacheEntry(rel: string): Promise<void> {
     const norm = rel.replace(/\\/g, '/');
     if (!REMOVABLE.test(norm) || norm.split('/').some((p) => p === '..' || p === '.')) {
       throw new UnsafeWriteError(
-        `Refusing to delete "${rel}": only covers/, frames/, actresses/ entries and subtitles/<id>/work`,
+        `Refusing to delete "${rel}": only covers/, frames/, actresses/ entries and working files of subtitles/<id>`,
       );
     }
     const abs = this.writable(norm);

@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
+import { Crash } from './components/Crash';
 import { Start } from './components/Setup';
 import { isRemote } from './lib/session';
 import { RemoteStart } from './remote/SignIn';
@@ -24,7 +25,7 @@ if (root) {
       <QueryClientProvider client={client}>
         {/* No transitions: the search box lives in the URL, and a late update would eat keystrokes. */}
         <BrowserRouter useTransitions={false}>
-          {isRemote() ? <RemoteStart /> : <Start />}
+          <Crash>{isRemote() ? <RemoteStart /> : <Start />}</Crash>
         </BrowserRouter>
       </QueryClientProvider>
     </StrictMode>,

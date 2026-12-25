@@ -152,7 +152,7 @@ export function Settings({ onKeys }: { onKeys: () => void }) {
                 <Section
                   id="subtitles"
                   title="English subtitles"
-                  intro="Listens to a Japanese video and writes English subtitles, all on this PC. Expect mistakes."
+                  intro="Listens to a Japanese video and writes English subtitles. Expect mistakes."
                 >
                   <Subtitles s={s} />
                 </Section>

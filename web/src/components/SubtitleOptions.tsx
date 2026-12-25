@@ -1,32 +1,18 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { SubtitlePrograms } from '../api/types';
+import { Failed, useChange } from '../lib/subtitle-change';
 import { useSubtitlePrograms } from '../lib/subtitles';
+import { CloudAccount } from './CloudAccount';
 import { field } from './Folders';
 import { More } from './SettingsParts';
 
 const OTHER = '…';
+/** Before the name of a cloud service, in the list with the models. */
+const CLOUD = 'cloud ';
 
-/** Saves a choice and shows it at once; the error stays with the field it is about. */
-function useChange() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: api.changeSubtitles,
-    onSuccess: (next) => client.setQueryData(['subtitle-programs'], next),
-  });
-}
-
-function Failed({ error }: { error: Error | null }) {
-  if (!error) return null;
-  return (
-    <p role="alert" className="m-0 text-sm break-words text-danger">
-      {error.message}
-    </p>
-  );
-}
-
-/** The model in Ollama that translates. */
+/** What translates: a model in Ollama, or a cloud service. */
 function Translator({ p }: { p: SubtitlePrograms }) {
   const change = useChange();
   const test = useMutation({ mutationFn: api.testTranslator });
@@ -36,14 +22,14 @@ function Translator({ p }: { p: SubtitlePrograms }) {
   const list = useRef<HTMLSelectElement>(null);
   const own = p.defaults.model;
   const listed = [...new Set([p.model, ...p.models])].filter((m) => m !== own);
-  const choose = (model: string | null) => {
+  const choose = (what: { model: string | null } | { provider: string }) => {
     test.reset();
     const typed = other !== null;
     const onSuccess = () => {
       setOther(null);
       if (typed) requestAnimationFrame(() => list.current?.focus());
     };
-    change.mutate({ model }, { onSuccess });
+    change.mutate({ provider: null, ...what }, { onSuccess });
   };
   return (
     <div className="setting">
@@ -52,28 +38,43 @@ function Translator({ p }: { p: SubtitlePrograms }) {
           <label className="font-medium" htmlFor="translator">
             Translator
           </label>
-          <p className="setting-help">The list shows the models Ollama has on this PC.</p>
+          <p className="setting-help">
+            A model in Ollama on this PC, or a cloud service with your own API key.
+          </p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <select
             ref={list}
             id="translator"
             className="h-10 max-w-full rounded-md border border-border-strong bg-surface-2 px-3"
-            value={other !== null ? OTHER : p.model}
+            value={other !== null ? OTHER : p.provider ? CLOUD + p.provider : p.model}
             disabled={change.isPending}
             onChange={(e) => {
               const v = e.target.value;
               if (v === OTHER) setOther('');
-              else choose(v === own ? null : v);
+              else {
+                setOther(null);
+                if (v.startsWith(CLOUD)) choose({ provider: v.slice(CLOUD.length) });
+                else choose({ model: v === own ? null : v });
+              }
             }}
           >
-            <option value={own}>PLaMo (what JavVault comes with)</option>
-            {listed.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-            <option value={OTHER}>Another model…</option>
+            <optgroup label="On this PC">
+              <option value={own}>PLaMo (what JavVault comes with)</option>
+              {listed.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+              <option value={OTHER}>Another model…</option>
+            </optgroup>
+            <optgroup label="Cloud AI">
+              {p.cloud.map((c) => (
+                <option key={c.id} value={CLOUD + c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>
           </select>
           {other === null && p.translator === 'ready' && (
             <button
@@ -92,7 +93,7 @@ function Translator({ p }: { p: SubtitlePrograms }) {
           className="grid gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            choose(other);
+            choose({ model: other });
           }}
         >
           <label className="font-medium" htmlFor="translator-name">
@@ -120,10 +121,11 @@ function Translator({ p }: { p: SubtitlePrograms }) {
         </form>
       )}
       <Failed error={change.error} />
+      {other === null && <CloudAccount p={p} onChange={test.reset} />}
       <div aria-live="polite" className="empty:-mt-3">
         {test.isPending && (
           <p className="m-0 text-sm text-text-muted">
-            Translating three lines. A big model can need a minute to start.
+            Translating three lines. This can take a minute.
           </p>
         )}
         {test.data && (

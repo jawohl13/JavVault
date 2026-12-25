@@ -268,6 +268,25 @@ const programs = (): SubtitlePrograms => {
     translator: 'ready',
     download: null,
     models: ['plamo', 'gemma3:4b'],
+    provider: null,
+    cloud: [
+      {
+        id: 'deepseek',
+        name: 'DeepSeek',
+        hasKey: false,
+        model: 'deepseek-flash',
+        defaultModel: 'deepseek-flash',
+        keysAt: 'https://platform.deepseek.com/api_keys',
+      },
+      {
+        id: 'deepl',
+        name: 'DeepL',
+        hasKey: false,
+        model: '',
+        defaultModel: '',
+        keysAt: 'https://www.deepl.com/your-account/keys',
+      },
+    ],
     ...own,
     defaults: own,
   };
@@ -494,6 +513,25 @@ export const server = setupServer(
         state.programs.model = String(body.model ?? defaults.model);
         const there = [defaults.model, ...models].includes(state.programs.model);
         state.programs.translator = there ? 'ready' : 'missing';
+      }
+      const account = body.account as { key?: string | null; model?: string | null } | undefined;
+      const id =
+        (body.account as { provider?: string } | undefined)?.provider ??
+        body.provider ??
+        state.programs.provider;
+      const service = state.programs.cloud.find((c) => c.id === id);
+      if (service && account) {
+        if (account.key === 'wrong-key') {
+          return HttpResponse.json({ error: 'It doesn’t accept this key.' }, { status: 400 });
+        }
+        if (account.key !== undefined) service.hasKey = account.key !== null;
+        if (account.model !== undefined) service.model = account.model ?? service.defaultModel;
+      }
+      if (body.provider !== undefined) {
+        state.programs.provider = body.provider as SubtitlePrograms['provider'];
+      }
+      if (state.programs.provider) {
+        state.programs.translator = service?.hasKey ? 'ready' : 'no-key';
       }
       const leftOut = String(body.command).includes('--output-dir') ? ['--output-dir'] : [];
       return HttpResponse.json({ ...state.programs, leftOut });

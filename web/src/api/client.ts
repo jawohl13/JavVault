@@ -1,5 +1,6 @@
 import { isRemote, useSession } from '../lib/session';
 import type {
+  CloudInfo,
   Cue,
   Duplicates,
   FolderCheck,
@@ -169,8 +170,15 @@ export const api = {
     request<SubtitleList>('/api/subtitles/enabled', { enabled }),
   subtitlePrograms: () => request<SubtitlePrograms>('/api/subtitles/programs'),
   /** null: what JavVault comes with. `leftOut`: options of the command it decides itself. */
-  changeSubtitles: (change: { command?: string | null; model?: string | null }) =>
-    request<SubtitlePrograms & { leftOut: string[] }>('/api/subtitles/change', change),
+  changeSubtitles: (change: {
+    command?: string | null;
+    model?: string | null;
+    /** The cloud service that translates; null: Ollama. */
+    provider?: string | null;
+    /** null: forget the key, or take the usual model. */
+    account?: { provider: string; key?: string | null; model?: string | null };
+  }) => request<SubtitlePrograms & { leftOut: string[] }>('/api/subtitles/change', change),
+  cloudModels: () => request<CloudInfo>('/api/subtitles/cloud-models'),
   testTranslator: () => request<TranslatorTest>('/api/subtitles/test', {}),
   downloadTranslator: () => request<SubtitlePrograms>('/api/subtitles/download', {}),
 

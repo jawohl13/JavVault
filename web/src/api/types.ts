@@ -34,7 +34,12 @@ export type { FolderCheck, FolderList } from '../../../server/src/fs/folders.js'
 export type { FolderInfo, KnownPlayer, SettingsInfo } from '../../../server/src/fs/settings.js';
 export type { HelperStatus } from '../../../server/src/scrape/helper.js';
 export type { LookupHit } from '../../../server/src/scrape/lookup.js';
-export type { SubtitlePrograms, TranslatorTest } from '../../../server/src/server/app.js';
+export type {
+  CloudInfo,
+  CloudService,
+  SubtitlePrograms,
+  TranslatorTest,
+} from '../../../server/src/server/app.js';
 export type {
   HeadsetFailures,
   HeadsetSeen,

@@ -1,5 +1,6 @@
 /**
- * English subtitles for one video: WhisperJAV (Japanese .srt) → PLaMo (English) → an .srt next to
+ * English subtitles for one video: WhisperJAV (Japanese .srt) → PLaMo, another model in Ollama or a
+ * cloud service (English) → an .srt next to
  * the video, named after it. One that is there already is replaced; English only with `again`.
  *
  * Everything on the way stays in data/subtitles/<id>/. The Japanese subtitles are kept there, so
@@ -13,6 +14,7 @@ import type { ReadonlySource } from '../fs/readonly-source.js';
 import { checkSubtitleTarget, SubtitleWriteError, saveSubtitles } from '../fs/subtitle-writer.js';
 import { runWhisperjav } from '../media/whisperjav.js';
 import { type Cue, parseCues, readSubtitle } from '../server/media.js';
+import { type Cloud, checkCloud, chosenCloud, translateInCloud } from '../subtitles/cloud.js';
 import {
   DEFAULT_COMMAND,
   formatCommand,
@@ -20,6 +22,7 @@ import {
   type WhisperCommand,
 } from '../subtitles/command.js';
 import { languageOf } from '../subtitles/language.js';
+import { PROVIDERS } from '../subtitles/providers.js';
 import { formatSrt } from '../subtitles/srt.js';
 import { checkTranslator, MODEL, translateLines } from '../subtitles/translate.js';
 import { ToolError, WaitError } from '../subtitles/wait-error.js';
@@ -31,12 +34,16 @@ export interface SubtitleTools {
   transcribe: typeof runWhisperjav;
   checkTranslator: (model: string) => Promise<void>;
   translate: typeof translateLines;
+  checkCloud: (cloud: Cloud) => Promise<void>;
+  translateInCloud: typeof translateInCloud;
 }
 
 const TOOLS: SubtitleTools = {
   transcribe: runWhisperjav,
   checkTranslator,
   translate: translateLines,
+  checkCloud,
+  translateInCloud,
 };
 
 export interface SubtitleDeps {
@@ -217,13 +224,16 @@ export async function makeSubtitles(deps: SubtitleDeps, video: string): Promise<
   }
   const { command: text = DEFAULT_COMMAND, model = MODEL } = cfg.subtitles ?? {};
   const command = parseCommand(text);
-  await tools.checkTranslator(model);
+  const cloud = chosenCloud(cfg.subtitles);
+  await (cloud ? tools.checkCloud(cloud) : tools.checkTranslator(model));
 
   // Made with another command: again. Also when the result of this one was used, and someone wants
-  // another: from the same Japanese the translator would make the same English.
+  // another: from the same Japanese the same translator would make the same English.
+  const by = cloud ? `${PROVIDERS[cloud.id].name}${cloud.model && ` (${cloud.model})`}` : model;
+  const before = (await storage.readText(`${home}/translated-by.txt`)) ?? MODEL;
   const madeWith = (await storage.readText(`${home}/made-with.txt`)) ?? DEFAULT_COMMAND;
   const used = state === undefined || (state !== null && 'done' in state);
-  const same = madeWith === formatCommand(command) && !(deps.again && used);
+  const same = madeWith === formatCommand(command) && !(deps.again && used && before === by);
   const kept = same ? await storage.readText(`${home}/ja.srt`) : null;
   if (!kept) deps.onStep?.('transcribing');
   const { cues, warnings } = kept
@@ -234,14 +244,16 @@ export async function makeSubtitles(deps: SubtitleDeps, video: string): Promise<
     : await transcribe(deps, tools, command, video, home);
 
   deps.onStep?.('translating');
-  const english = await tools.translate(
-    cues.map((c) => c[2]),
-    {
-      model,
-      ...(signal ? { signal } : {}),
-      ...(deps.onProgress ? { onProgress: deps.onProgress } : {}),
-    },
-  );
+  const options = {
+    ...(signal ? { signal } : {}),
+    ...(deps.onProgress ? { onProgress: deps.onProgress } : {}),
+  };
+  const english = cloud
+    ? await tools.translateInCloud(cues, { cloud, command, storage, home, ...options })
+    : await tools.translate(
+        cues.map((c) => c[2]),
+        { model, ...options },
+      );
   const out = cues.flatMap(([from, to], i): Cue[] => {
     const text = english[i];
     return text ? [[from, to, text]] : [];
@@ -249,7 +261,7 @@ export async function makeSubtitles(deps: SubtitleDeps, video: string): Promise<
   const lost = cues.length - out.length;
   if (lost > cues.length * MAX_LOST) {
     throw new ToolError(
-      `Only ${out.length} of ${cues.length} lines were translated by ${model}. Nothing was saved.`,
+      `Only ${out.length} of ${cues.length} lines were translated by ${by}. Nothing was saved.`,
     );
   }
   if (lost) warnings.push(`${lost} of ${cues.length} lines couldn’t be translated.`);
@@ -268,6 +280,7 @@ export async function makeSubtitles(deps: SubtitleDeps, video: string): Promise<
     }
     throw err;
   });
+  await storage.writeFile(`${home}/translated-by.txt`, by);
   await setState(storage, home, { done: true });
   return { status: 'done', file, lines: out.length, warnings };
 }

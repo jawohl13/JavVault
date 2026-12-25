@@ -4,6 +4,12 @@
  */
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import {
+  type CloudAccounts,
+  isProvider,
+  PROVIDERS,
+  type ProviderId,
+} from '../subtitles/providers.js';
 import type { AppStorage } from './app-storage.js';
 import type { AppConfig, FolderType, PlayerConfig } from './config.js';
 
@@ -29,6 +35,10 @@ export interface SubtitleSettings {
   command?: string;
   /** The translator in Ollama. Absent: PLaMo. */
   model?: string;
+  /** The cloud service that translates. Absent: Ollama does. */
+  provider?: ProviderId;
+  /** The API keys. They stay when another translator is chosen, and never go to the browser. */
+  cloud?: CloudAccounts;
 }
 
 export interface Settings {
@@ -130,6 +140,32 @@ function checkSubtitles(v: unknown): SubtitleSettings {
     }
     out.model = s.model;
   }
+  if (s.provider !== undefined) {
+    if (!isProvider(s.provider))
+      throw new InvalidSettingError('JavVault doesn’t know that service');
+    out.provider = s.provider;
+  }
+  if (s.cloud !== undefined) out.cloud = checkCloudAccounts(s.cloud);
+  return out;
+}
+
+function checkCloudAccounts(v: unknown): CloudAccounts {
+  const out: CloudAccounts = {};
+  for (const [id, account] of Object.entries(v && typeof v === 'object' ? v : {})) {
+    if (!isProvider(id)) continue;
+    const { key, model } = (account ?? {}) as Record<string, unknown>;
+    if (typeof key !== 'string' || !/^[\x21-\x7e]{8,500}$/.test(key)) {
+      throw new InvalidSettingError(`That can’t be an API key of ${PROVIDERS[id].name}`);
+    }
+    out[id] = { key };
+    if (model === undefined) continue;
+    if (typeof model !== 'string' || !/^\w[\w.\-/:@~+]{0,199}$/.test(model)) {
+      throw new InvalidSettingError(
+        `Enter the name of the model as ${PROVIDERS[id].name} knows it`,
+      );
+    }
+    out[id] = { key, model };
+  }
   return out;
 }
 
@@ -204,6 +240,24 @@ function readRaw(
   return {};
 }
 
+/** Without a service or key that no longer holds, so the others aren't lost with it. */
+function usableSubtitles(v: unknown): unknown {
+  if (!v || typeof v !== 'object') return v;
+  const { provider, cloud, ...s } = v as Record<string, unknown>;
+  const accounts = Object.entries(cloud && typeof cloud === 'object' ? cloud : {}).filter((a) => {
+    try {
+      return checkCloudAccounts(Object.fromEntries([a]));
+    } catch {
+      return false;
+    }
+  });
+  return {
+    ...s,
+    ...(isProvider(provider) ? { provider } : {}),
+    ...(cloud === undefined ? {} : { cloud: Object.fromEntries(accounts) }),
+  };
+}
+
 /** Saved settings. A damaged file, or a setting that no longer holds, falls back to the config. */
 export function readSettings(dataDir: string): Settings {
   let raw: Record<string, unknown>;
@@ -223,7 +277,8 @@ export function readSettings(dataDir: string): Settings {
   ]) {
     if (raw[key] === undefined) continue;
     try {
-      out = { ...out, ...checkSettings({ [key]: raw[key] }) };
+      const value = key === 'subtitles' ? usableSubtitles(raw[key]) : raw[key];
+      out = { ...out, ...checkSettings({ [key]: value }) };
     } catch (err) {
       console.warn(`Ignored in ${FILE}: ${err instanceof Error ? err.message : String(err)}`);
     }

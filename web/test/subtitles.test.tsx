@@ -420,7 +420,9 @@ describe('settings', () => {
     const list = await screen.findByRole('combobox', { name: 'Translator' });
     expect(list).toHaveDisplayValue(/^PLaMo/);
     await user.selectOptions(list, 'gemma3:4b');
-    await waitFor(() => expect(posted('/subtitles/change')).toEqual([{ model: 'gemma3:4b' }]));
+    await waitFor(() =>
+      expect(posted('/subtitles/change')).toEqual([{ provider: null, model: 'gemma3:4b' }]),
+    );
     expect(await screen.findByText(/gemma3:4b is on this PC/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Test it' }));
     expect(await screen.findByText('Welcome.')).toBeVisible();
@@ -432,7 +434,54 @@ describe('settings', () => {
     expect(screen.getByRole('button', { name: 'Download the translator' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Test it' })).toBeNull();
     await user.selectOptions(list, list.querySelector('option') as HTMLOptionElement);
-    await waitFor(() => expect(posted('/subtitles/change').at(-1)).toEqual({ model: null }));
+    await waitFor(() =>
+      expect(posted('/subtitles/change').at(-1)).toEqual({ provider: null, model: null }),
+    );
+  });
+
+  it('takes a cloud service with an API key, and another model of it', async () => {
+    const { user } = open('/settings');
+    const list = await screen.findByRole('combobox', { name: 'Translator' });
+    await user.selectOptions(list, 'DeepSeek');
+    expect(await screen.findByText(/^DeepSeek needs an API key/)).toBeVisible();
+    expect(screen.queryByText(/^Ollama: running/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Test it' })).toBeNull();
+    const key = screen.getByLabelText('DeepSeek API key');
+    expect(key).toHaveAttribute('type', 'password');
+    await user.type(key, 'wrong-key{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('doesn’t accept');
+    await user.clear(key);
+    await user.type(key, 'sk-right{Enter}');
+    expect(await screen.findByText('DeepSeek API key: saved.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Test it' })).toBeVisible();
+    const model = screen.getByRole('combobox', { name: 'DeepSeek model' });
+    await user.clear(model);
+    await user.type(model, 'deepseek-v4-pro{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Back to deepseek-flash' }));
+    await waitFor(() => expect(model).toHaveValue('deepseek-flash'));
+    expect(posted('/subtitles/change')).toEqual([
+      { provider: 'deepseek' },
+      { account: { provider: 'deepseek', key: 'wrong-key' } },
+      { account: { provider: 'deepseek', key: 'sk-right' } },
+      { account: { provider: 'deepseek', model: 'deepseek-v4-pro' } },
+      { account: { provider: 'deepseek', model: null } },
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Remove key' }));
+    expect(await screen.findByLabelText('DeepSeek API key')).toHaveValue('');
+  });
+
+  it('shows what is used of the free characters of DeepL', async () => {
+    server.use(
+      http.get('*/api/subtitles/cloud-models', () =>
+        HttpResponse.json({ models: [], usage: { used: 12345, limit: 500000 } }),
+      ),
+    );
+    const { user } = open('/settings');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Translator' }), 'DeepL');
+    await user.type(await screen.findByLabelText('DeepL API key'), 'made-up:fx{Enter}');
+    expect(await screen.findByText(/^12,345 of 500,000 characters used/)).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'DeepL model' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Test it' })).toBeVisible();
   });
 
   it('takes another command, says what it left out, and goes back', async () => {

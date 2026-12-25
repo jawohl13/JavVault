@@ -4,6 +4,7 @@
  */
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { InvalidSettingError, isFile } from '../fs/settings.js';
 import type { WhisperCommand } from '../subtitles/command.js';
 import { WaitError } from '../subtitles/wait-error.js';
@@ -49,6 +50,8 @@ interface Start {
   cwd: string;
   timeoutMs: number;
   signal?: AbortSignal | undefined;
+  env?: Record<string, string>;
+  onLine?: ((line: string) => void) | undefined;
 }
 
 /** Resolves with the exit code and what it said. Rejects when it can't start or was stopped. */
@@ -73,6 +76,7 @@ function start(o: Start): Promise<{ code: number; log: string }> {
         [pathKey]: [...bins, env[pathKey]].join(path.delimiter),
         PYTHONUTF8: '1',
         PYTHONIOENCODING: 'utf-8',
+        ...o.env,
       },
     });
     let log = '';
@@ -108,6 +112,7 @@ function start(o: Start): Promise<{ code: number; log: string }> {
     };
     proc.stdout?.setEncoding('utf8').on('data', hear);
     proc.stderr?.setEncoding('utf8').on('data', hear);
+    if (o.onLine && proc.stderr) createInterface(proc.stderr).on('line', o.onLine);
     proc.on('error', (err) => {
       done();
       reject(err);
@@ -126,6 +131,27 @@ export const runWhisperjav = (run: WhisperRun): Promise<{ code: number; log: str
     timeoutMs: TIMEOUT_MS,
     signal: run.signal,
   });
+
+export interface TranslateRun {
+  command: Pick<WhisperCommand, 'exe'>;
+  args: string[];
+  /** The API key. */
+  env: Record<string, string>;
+  cwd: string;
+  signal?: AbortSignal;
+  onLine?: (line: string) => void;
+}
+
+/** Its translator for cloud services, which is beside whisperjav.exe. */
+export function runTranslate(run: TranslateRun): Promise<{ code: number; log: string }> {
+  const exe = path.join(path.dirname(whisperjavExe(run.command)), 'whisperjav-translate.exe');
+  if (!isFile(exe)) {
+    return Promise.reject(
+      new WaitError('WhisperJAV’s translator isn’t on this PC. Install the newest WhisperJAV.'),
+    );
+  }
+  return start({ ...run, exe, timeoutMs: TIMEOUT_MS });
+}
 
 /** Does WhisperJAV know these options? With --help at the end it checks them and does nothing. */
 export async function checkCommand(command: WhisperCommand): Promise<void> {

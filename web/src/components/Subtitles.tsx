@@ -43,6 +43,7 @@ function Programs() {
   const { translator } = p;
   const about = (text: string) => <span className="text-text-muted">{text}</span>;
   const name = p.model === p.defaults.model ? 'PLaMo' : p.model;
+  const cloud = p.cloud.find((c) => c.id === p.provider)?.name;
   const loading = p.download && !p.download.error ? p.download : null;
   return (
     <div className="setting">
@@ -55,14 +56,26 @@ function Programs() {
             'JavVault can’t find WhisperJAV on this PC. Install it, then check again.'
           )}
         </Need>
-        <Need ok={translator !== 'off'}>
-          {translator === 'off' ? (
-            'Ollama isn’t running. Start it (or install it), then check again.'
-          ) : (
-            <>Ollama: running. {about('It runs the translator.')}</>
-          )}
-        </Need>
-        {translator !== 'off' && (
+        {cloud ? (
+          <Need ok={translator === 'ready'}>
+            {translator === 'ready' ? (
+              <>
+                {cloud}: has an API key. {about('It translates, over the internet.')}
+              </>
+            ) : (
+              `${cloud} needs an API key. Enter it below, under Translator.`
+            )}
+          </Need>
+        ) : (
+          <Need ok={translator !== 'off'}>
+            {translator === 'off' ? (
+              'Ollama isn’t running. Start it (or install it), then check again.'
+            ) : (
+              <>Ollama: running. {about('It runs the translator.')}</>
+            )}
+          </Need>
+        )}
+        {!cloud && translator !== 'off' && (
           <Need ok={translator === 'ready'}>
             {translator === 'ready' ? (
               <>Translator: {name} is on this PC.</>
