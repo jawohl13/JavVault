@@ -36,7 +36,14 @@ import type { KeepAwake } from '../media/keep-awake.js';
 import { deoFormat, vrFormat } from '../media/vr-format.js';
 import type { FetchLike } from '../scrape/images.js';
 import { buildFolders, shelfName } from './headset-folders.js';
-import { GONE, readSubtitle, sendVideo, subtitleFile, subtitlesFor } from './media.js';
+import {
+  GONE,
+  readSubtitle,
+  sendVideo,
+  subtitleFile,
+  subtitlesFor,
+  type TitleSubtitle,
+} from './media.js';
 import { createRemoteApp, type PinResult, type SignInCode, SignInCodes } from './remote.js';
 import { same } from './secrets.js';
 
@@ -149,6 +156,9 @@ const SUB_TYPES: Record<string, string> = {
   '.ass': 'text/x-ssa',
 };
 
+/** For a part without subtitles: one line nobody reaches, as an empty file would be ignored. */
+const NO_SUBS = '1\r\n99:00:00,000 --> 99:00:01,000\r\nNo subtitles\r\n\r\n';
+
 /** Small numbers DeoVR wants as scene ids. */
 const numericId = (s: string) =>
   Number.parseInt(createHash('sha1').update(s).digest('hex').slice(0, 8), 16);
@@ -204,7 +214,7 @@ const ALL_WAIT = 15 * 60_000;
 const LOCAL_HOST =
   /^((\d{1,3}\.){3}\d{1,3}|\[[0-9a-f:.]+\]|localhost|[a-z0-9-]+|[a-z0-9.-]+\.local)(:\d{1,5})?$/i;
 
-const HEADSET_PATH = /^\/(heresphere|deovr|media|thumb|subs)(\/|$)/i;
+const HEADSET_PATH = /^\/(heresphere|deovr|media|thumb|subs|nosubs)(\/|$)/i;
 
 export interface HeadsetApp extends Hono {
   /** Until when nobody can sign in after too many wrong PINs, or null. */
@@ -327,10 +337,24 @@ export function createHeadsetApp(
       .filter(Boolean)
       .join(' · ');
 
-  /** Subtitles of all parts, in play order. */
-  const titleSubtitles = (key: string, t: TitleDetail) => {
-    const all = t.files.flatMap((_, n) => subtitlesFor(db, key, t, n));
-    return all.filter((s, i) => all.findIndex((x) => x.i === s.i) === i);
+  /**
+   * Subtitles for HereSphere, which has one list for the whole title. It opens the first one,
+   * except for media named "File …" (its "multipart" setting): there media n gets subtitle n. So
+   * the list starts with exactly one per part, null for a part without any; the others follow.
+   */
+  const titleSubtitles = (key: string, t: TitleDetail): (TitleSubtitle | null)[] => {
+    const parts = t.files.map((_, n) => subtitlesFor(db, key, t, n));
+    if (parts.length < 2) return parts.flat();
+    if (parts.every((subs) => !subs.length)) return [];
+    const first = parts.map((subs, n) => {
+      const own = `${t.files[n]?.name.replace(/\.[^.]+$/, '')}.srt`.toLowerCase();
+      const rank = (s: TitleSubtitle) =>
+        (s.lang === 'en' ? 0 : 2) + (s.name.toLowerCase() === own ? 0 : 1);
+      return [...subs].sort((a, b) => rank(a) - rank(b))[0] ?? null;
+    });
+    const used = new Set(first.map((s) => s?.i));
+    const others = parts.flat().filter((s) => !used.has(s.i) && used.add(s.i));
+    return [...first, ...others];
   };
 
   /** Seconds of every part, by title id, in play order. */
@@ -414,8 +438,9 @@ export function createHeadsetApp(
       fov: f.fov,
       lens: f.lens,
       media: t.files.map((p, n) => ({
+        // "File" must come first: see titleSubtitles.
         name: many
-          ? `Part ${n + 1} of ${t.files.length}${p.duration ? ` · ${Math.round(p.duration / 60)} min` : ''}`
+          ? `File ${n + 1} of ${t.files.length}${p.duration ? ` · ${Math.round(p.duration / 60)} min` : ''}`
           : `${p.height ?? ''}p ${p.vcodec ?? ''}`.trim(),
         sources: [
           {
@@ -427,11 +452,16 @@ export function createHeadsetApp(
           },
         ],
       })),
-      subtitles: titleSubtitles(key, t).map((s) => ({
-        name: many && s.owner !== undefined ? `Part ${s.owner + 1} · ${s.name}` : s.name,
-        language: LANGUAGES[s.lang] ?? '',
-        url: link(c, 'subs', t.id, s.i),
-      })),
+      // HereSphere reads the format from the end of the name.
+      subtitles: titleSubtitles(key, t).map((s, n) =>
+        s
+          ? {
+              name: many && s.owner !== undefined ? `File ${s.owner + 1} · ${s.name}` : s.name,
+              language: LANGUAGES[s.lang] ?? '',
+              url: link(c, 'subs', t.id, s.i),
+            }
+          : { name: `File ${n + 1} · none.srt`, language: '', url: link(c, 'nosubs', t.id) },
+      ),
       tags: tags.map((name) => ({ name })),
       writeFavorite: false,
       writeRating: false,
@@ -541,6 +571,12 @@ export function createHeadsetApp(
       'Cache-Control': 'private, max-age=86400',
     });
   });
+
+  app.get('/nosubs/:id', (c) =>
+    lookup(c, 'nosubs')
+      ? c.body(NO_SUBS, 200, { 'Content-Type': SUB_TYPES['.srt'] ?? 'text/plain' })
+      : c.text('Not found', 404),
+  );
 
   app.get('/subs/:id/:n', async (c) => {
     const hit = lookup(c, 'subs');

@@ -76,6 +76,8 @@ beforeAll(async () => {
   f.put('sett/JAV/SAVR-271/SAVR-271-3.mp4', 3200);
   f.put('sett/SSS/DSVR-200/DSVR-200.mp4', 5000);
   f.put('sett/GAL/Alice/SAVR-271/SAVR-271-2.en.srt', 20);
+  // Sorts before part 1's own .srt, and must not take part 2's place in the list.
+  f.put('sett/GAL/Alice/SAVR-271/SAVR-271-1.alt.srt', 20);
   await runSync(f.deps, { frames: false });
   before = snapshot(f.lib);
   f.deps.cfg.headsetPort = 0;
@@ -356,19 +358,22 @@ describe('headset access', () => {
       dateReleased: '2019-03-02',
     });
     expect(v.media[1]?.sources[0]).toMatchObject({ size: 3100, height: 4096 });
+    // HereSphere gives media n subtitle n: one per part first, also for part 3 without any.
     expect(v.subtitles).toEqual([
-      expect.objectContaining({ name: 'Part 1 · SAVR-271-1.srt' }),
-      expect.objectContaining({ name: 'Part 2 · SAVR-271-2.en.srt', language: 'English' }),
+      expect.objectContaining({ name: 'File 1 · SAVR-271-1.srt' }),
+      expect.objectContaining({ name: 'File 2 · SAVR-271-2.en.srt', language: 'English' }),
+      expect.objectContaining({ name: 'File 3 · none.srt' }),
+      expect.objectContaining({ name: 'File 1 · SAVR-271-1.alt.srt' }),
     ]);
     expect(v.tags.map((t) => t.name)).toEqual(
       expect.arrayContaining(['Actress:Aoi Test', 'Studio:Maker One', 'Label:Label']),
     );
 
-    // The parts are choices inside the title. Part 3 has no subtitles of its own.
+    // The parts are choices inside the title. HereSphere matches subtitles only for "File …".
     expect(v.media.map((m) => m.name)).toEqual([
-      'Part 1 of 3 · 10 min',
-      'Part 2 of 3 · 10 min',
-      'Part 3 of 3 · 10 min',
+      'File 1 of 3 · 10 min',
+      'File 2 of 3 · 10 min',
+      'File 3 of 3 · 10 min',
     ]);
 
     // A changed link is refused, also one spelled differently.
@@ -383,6 +388,10 @@ describe('headset access', () => {
     expect(sub.status).toBe(200);
     expect(sub.headers.get('content-type')).toContain('subrip');
     expect((await sub.arrayBuffer()).byteLength).toBe(20);
+
+    const none = v.subtitles[2]?.url as string;
+    expect(await (await hs(none)).text()).toContain('-->');
+    expect((await hs(none.replace(/s=[^&]+/, 's=x'))).status).toBe(404);
   });
 
   it('streams a part with byte ranges, read-only', async () => {

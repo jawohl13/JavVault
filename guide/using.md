@@ -86,6 +86,8 @@ networks, choose Allow.
   `http://192.168.1.20:8738/heresphere`) or **DeoVR** (like `http://192.168.1.20:8738`). Sign in with any user name
   and the PIN. Only VR titles are listed. **Folders in the headset** lets you make your own lists of genres,
   shelves and actresses.
+- **Titles with several parts in HereSphere:** turn on **Multipart encoding** in HereSphere's own settings (it is off at
+  first). Then choosing "File 2 of 3" also loads the subtitles of that part.
 
 > [!WARNING]
 > The connection isn't encrypted. Use it only on Wi-Fi you trust, and never forward the port on your router.
