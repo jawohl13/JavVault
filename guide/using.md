@@ -49,16 +49,43 @@ JavVault has 8 themes. Choose one in Settings, under Appearance.
 ![The queue: some videos are done, one is being translated and the rest are waiting](../screenshots/queue.webp)
 
 JavVault can listen to a Japanese video, translate it and save the result beside it: `GAG-001.mp4` gets
-`GAG-001.srt`. Everything happens on your PC, unless you choose a cloud service to translate. It is for Windows only and off at first.
+`GAG-001.srt`. WhisperJAV writes down the Japanese on your PC. A model on your PC or an online service then
+translates it. This is for Windows only and off at first.
 
-1. Install [WhisperJAV](https://github.com/meizhong986/WhisperJAV) and [Ollama](https://ollama.com).
-2. Turn on **English subtitles** in Settings. It says what is still missing and can download the translator
-   (PLaMo).
+1. Install [WhisperJAV](https://github.com/meizhong986/WhisperJAV), and [Ollama](https://ollama.com) if you want
+   to translate on your PC.
+2. Turn on **Make English subtitles** in Settings. It says what is still missing and can download the translator
+   for Ollama (PLaMo). To use an online service instead, see [Choose a translator](#choose-a-translator).
 3. Tick the folders where JavVault may save subtitles.
 4. Press **Make subtitles…** in the library and click the covers, or use the button on a title's page.
 
 Videos are done one at a time, each in roughly a seventh of its length, and the queue carries on after a
 restart.
+
+### Choose a translator
+
+Choose one in **Settings › English subtitles › Translator**. **Test it** translates three sample lines.
+
+| Translator | Cost | Good to know |
+| --- | --- | --- |
+| PLaMo, or another model in Ollama | Free | Runs on your PC, so no text leaves it |
+| DeepL | Free up to a monthly limit, with DeepL API Free | Fast. Settings shows how many characters you have used |
+| DeepSeek, Gemini, Claude, GPT, OpenRouter, GLM, Groq, OpenCode | Depends on the service and the model | You can choose the model |
+
+An online service needs an API key of your own:
+
+1. Choose the service. **Get a key from …** opens the page where you can make one.
+2. Paste the key and press **Save key**. JavVault checks it first, and doesn't save one that is refused.
+
+- **DeepL:** sign up for **DeepL API Free**, not for the DeepL Translator plans. Its keys end in `:fx`. At the monthly
+  limit the queue waits; it doesn't cost anything. A video has about 4,000 characters.
+- **OpenRouter:** the model JavVault starts with costs a little. Names that end in `:free` are free, with a limit
+  per day.
+- **Adult text:** some services refuse it. Try one title before you add many.
+- **When the credit or the connection is gone:** the video waits, and then goes on where it was. Lines that were
+  already translated aren't paid for again.
+- **After an update of JavVault:** if Settings says the page can't be shown, exit JavVault, open it again and reload
+  the page.
 
 <details>
 <summary><b>Existing subtitles, your own command, and the command line</b></summary>
@@ -69,10 +96,6 @@ restart.
 - **Choosing many titles:** Shift+click takes a range, Ctrl+A takes all.
 - **Your own setup:** Settings takes your own WhisperJAV command and any other Ollama model, with a button to
   test it. JavVault leaves out options it decides itself, like `--output-dir`.
-- **Cloud AI:** under **Translator** you can choose DeepSeek, Gemini, Claude, GPT, OpenRouter, GLM, Groq,
-  OpenCode or DeepL instead of Ollama, and enter your own API key. They then get the Japanese text. They can
-  charge for it, and some refuse adult text. DeepL API Free is free up to 500,000 characters a month; Settings
-  shows how many are used.
 - **Command line:** `corepack pnpm subtitles "E:\path\to\title"`
 
 </details>
@@ -130,10 +153,9 @@ when a folder is suddenly empty or more than 10% of the library would disappear.
   checked before the old folder is deleted. Choosing the data folder of an earlier JavVault uses that data again.
 - **Your folders** are saved in `jav-vr.config.json`, which stays out of git. Without that file, JavVault asks
   again. The port for other devices is set there too, with `headsetPort`.
+- **Subtitles:** the video never leaves your PC. Only if you choose an online translator does the Japanese text go to
+  that service, without the name of the video. API keys are saved unencrypted in `settings.json` in the data folder.
 - **Details and covers** come from r18.dev, then JavCodex, JAVLibrary and JavDB. JavVault sends them the IDs it
   looks up.
-
-- **Subtitles** are made on your PC. Only when you choose a cloud service does the Japanese text go to it, without
-  the name of the video. Its API key is saved unencrypted in `settings.json` in the data folder.
 
 Those sites only answer a real browser, so JavVault runs [FlareSolverr](installing.md#flaresolverr) for that.
