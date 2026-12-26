@@ -48,7 +48,7 @@ export function SelectBar({ all, results, status, selectAll, onMake, onCancel }:
   };
 
   const queue = queueTime(status);
-  const time = `about ${estimate(seconds * status.speed)}`;
+  const time = status.speed === null ? null : `about ${estimate(seconds * status.speed)}`;
   const missing = missingProgram(programs);
   // Nothing could be saved anywhere: no folder is allowed yet.
   const nowhere = !all.some((t) => t.subsAllowed);
@@ -63,7 +63,7 @@ export function SelectBar({ all, results, status, selectAll, onMake, onCancel }:
   const summary = nowhere
     ? ''
     : n
-      ? `${plural(n, 'title')}, ${plural(videos, 'video')}, ${time}.`
+      ? `${plural(n, 'title')}, ${plural(videos, 'video')}${time ? `, ${time}` : ''}.`
       : 'Choosing titles. Space ticks a title, Escape stops.';
   const [said, setSaid] = useState('');
   useEffect(() => {
@@ -108,12 +108,15 @@ export function SelectBar({ all, results, status, selectAll, onMake, onCancel }:
           </p>
         )}
         <p className="m-0 flex flex-wrap items-baseline gap-x-1.5 text-sm text-text-muted">
-          {n > 0 && (
-            <span>
-              Takes {time}
-              {queue > 0 && `, after about ${estimate(queue)} for the queue`}.
-            </span>
-          )}
+          {n > 0 &&
+            (time ? (
+              <span>
+                Takes {time}
+                {!!queue && `, after about ${estimate(queue)} for the queue`}.
+              </span>
+            ) : (
+              <span>How long it takes is known after the first video.</span>
+            ))}
           {kept > 0 && (
             <span>
               {plural(kept, 'video')} {kept === 1 ? 'has' : 'have'} English already.

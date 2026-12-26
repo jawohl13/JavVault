@@ -236,8 +236,11 @@ export function Subtitles({ s }: { s: SettingsInfo }) {
           </More>
           <SubtitleOptions />
           <p className="setting m-0 text-sm text-text-muted">
-            One video at a time. A 35-minute video takes about {estimate(35 * 60 * subtitles.speed)}
-            . The PC stays awake while it works. A change counts from the next video on.
+            One video at a time.{' '}
+            {subtitles.speed === null
+              ? 'How long that takes depends on this PC, and is known after the first video.'
+              : `A 35-minute video takes about ${estimate(35 * 60 * subtitles.speed)}.`}{' '}
+            The PC stays awake while it works. A change counts from the next video on.
           </p>
         </>
       )}

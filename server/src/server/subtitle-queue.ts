@@ -9,6 +9,7 @@ import {
   dequeue,
   englishMade,
   enqueue,
+  measured,
   nextQueued,
   type QueuedState,
   type QueuedVideo,
@@ -22,7 +23,12 @@ import { type AppConfig, folderOf, takesSubtitles } from '../fs/config.js';
 import type { ReadonlySource } from '../fs/readonly-source.js';
 import { type SubtitleSettings, saveSettings } from '../fs/settings.js';
 import type { KeepAwake } from '../media/keep-awake.js';
-import { makeSubtitles, type SubtitleStep, type SubtitleTools } from '../pipeline/subtitles.js';
+import {
+  makeSubtitles,
+  type SubtitleStep,
+  type SubtitleTools,
+  setupOf,
+} from '../pipeline/subtitles.js';
 import { ToolError, WaitError } from '../subtitles/wait-error.js';
 import type { JobManager } from './jobs.js';
 
@@ -46,6 +52,8 @@ export interface SubtitleWork extends VideoRef {
   /** Lines translated. */
   done: number;
   total: number;
+  /** Seconds since it began. */
+  elapsed: number;
 }
 
 export interface SubtitleStatus {
@@ -58,8 +66,8 @@ export interface SubtitleStatus {
   counts: Record<QueuedState, number>;
   /** Length of the videos that are waiting. */
   secondsLeft: number;
-  /** Seconds of work per second of video. */
-  speed: number;
+  /** Seconds of work per second of video; null until that was measured on this PC. */
+  speed: number | null;
 }
 
 export interface SubtitleList extends SubtitleStatus {
@@ -93,6 +101,13 @@ const ref = (v: QueuedVideo): VideoRef => ({
   seconds: v.seconds,
 });
 
+type Working = Omit<SubtitleWork, 'elapsed'> & { started: number };
+const working = ({ started, ...now }: Working): SubtitleWork => ({
+  ...now,
+  elapsed: secondsSince(started),
+});
+const secondsSince = (ms: number) => (Date.now() - ms) / 1000;
+
 /** undefined takes a setting away. */
 type SettingsPatch = { [K in keyof SubtitleSettings]?: SubtitleSettings[K] | undefined };
 
@@ -101,7 +116,7 @@ export class SubtitleQueue {
   /** The video being worked on: until the lock is free again. */
   private turn: Promise<void> | null = null;
   private abort: AbortController | null = null;
-  private now: SubtitleWork | null = null;
+  private now: Working | null = null;
   private problem: string | null = null;
   private failures = 0;
   private waits = { id: 0, n: 0 };
@@ -132,10 +147,10 @@ export class SubtitleQueue {
       enabled,
       stopped,
       problem: this.problem,
-      now: this.now,
+      now: this.now && working(this.now),
       counts: queueCounts(db),
       secondsLeft: waiting.reduce((s, v) => s + v.seconds, 0),
-      speed: subtitleSpeed(db),
+      speed: subtitleSpeed(db, setupOf(this.settings)),
     };
   }
 
@@ -305,7 +320,7 @@ export class SubtitleQueue {
     await this.tidy();
     const sleepy = this.d.awake?.hold();
     this.abort = new AbortController();
-    this.now = { ...ref(video), step: 'transcribing', done: 0, total: 0 };
+    this.now = { ...ref(video), step: 'transcribing', done: 0, total: 0, started: Date.now() };
     try {
       return await this.make(video, this.now, this.abort.signal);
     } finally {
@@ -318,11 +333,13 @@ export class SubtitleQueue {
 
   private async make(
     video: QueuedVideo,
-    now: SubtitleWork,
+    now: Working,
     signal: AbortSignal,
   ): Promise<string | null> {
     const { cfg, db, src, storage, tools } = this.d;
-    const started = Date.now();
+    const setup = setupOf(cfg.subtitles);
+    // From Japanese that was kept it only translates: that says nothing about a whole video.
+    let whole = false;
     try {
       const r = await makeSubtitles(
         {
@@ -333,6 +350,7 @@ export class SubtitleQueue {
           again: video.again === 1,
           onStep: (step) => {
             now.step = step;
+            if (step === 'transcribing') whole = true;
           },
           onProgress: (done, total) => Object.assign(now, { done, total }),
           ...(tools ? { tools } : {}),
@@ -351,7 +369,9 @@ export class SubtitleQueue {
           mtimeMs: st.mtimeMs,
         });
         const reason = r.warnings.join(' ') || null;
-        settle(db, video.id, { state: 'done', reason, tookS: (Date.now() - started) / 1000 });
+        const tookS = secondsSince(now.started);
+        settle(db, video.id, { state: 'done', reason, tookS });
+        if (whole) measured(db, setup, video.seconds, tookS);
       }
       this.failures = 0;
     } catch (err) {

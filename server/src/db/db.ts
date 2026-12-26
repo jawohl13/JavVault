@@ -192,6 +192,16 @@ const MIGRATIONS: string[] = [
   CREATE TABLE ended_sessions (id TEXT PRIMARY KEY);
   UPDATE subtitle_texts SET mtime_ms = -1 WHERE english = 1;  -- read again with the next scan
   `,
+  // v9 — how long subtitles took on this PC, for the estimates; it outlives the queue
+  `
+  CREATE TABLE subtitle_times (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    setup   TEXT NOT NULL,                 -- the command and translator they were made with
+    video_s REAL NOT NULL,
+    took_s  REAL NOT NULL
+  );
+  CREATE INDEX subtitle_times_setup ON subtitle_times(setup, id);
+  `,
 ];
 
 /** Some other program's file, which happens to have the name of the library. */

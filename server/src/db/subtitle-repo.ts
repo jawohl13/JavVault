@@ -206,17 +206,31 @@ export function dequeue(db: DB, ids: readonly number[] | 'all'): void {
   })();
 }
 
-/** Seconds of work per second of video: measured, once a few videos are done. */
-export function subtitleSpeed(db: DB): number {
-  const r = db
-    .prepare(
-      `SELECT count(*) n, total(took_s) took, total(duration_s) video FROM (
-         SELECT q.took_s, f.duration_s FROM subtitle_queue q JOIN files f ON f.path = q.path
-         WHERE q.state = 'done' AND q.took_s > 0 AND f.duration_s > 0
-         ORDER BY q.position DESC LIMIT 20)`,
-    )
-    .get() as { n: number; took: number; video: number };
-  return r.n >= 5 ? r.took / r.video : 0.14;
+/** Only this many count: a PC, or a driver, gets faster or slower. */
+const MEASURED = 20;
+
+/** Keeps how long a video took, from the start to the end. */
+export function measured(db: DB, setup: string, videoSeconds: number, tookSeconds: number): void {
+  if (!(videoSeconds > 0 && tookSeconds > 0)) return;
+  db.transaction(() => {
+    db.prepare('INSERT INTO subtitle_times (setup, video_s, took_s) VALUES (?, ?, ?)').run(
+      setup,
+      videoSeconds,
+      tookSeconds,
+    );
+    db.prepare(
+      `DELETE FROM subtitle_times WHERE setup = @setup AND id NOT IN (
+         SELECT id FROM subtitle_times WHERE setup = @setup ORDER BY id DESC LIMIT ${MEASURED})`,
+    ).run({ setup });
+  })();
+}
+
+/** Seconds of work per second of video on this PC; null until a video was made with this setup. */
+export function subtitleSpeed(db: DB, setup: string): number | null {
+  return db
+    .prepare('SELECT sum(took_s) / sum(video_s) FROM subtitle_times WHERE setup = ?')
+    .pluck()
+    .get(setup) as number | null;
 }
 
 /** What the library shows about a video in the queue. */

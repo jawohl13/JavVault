@@ -126,6 +126,13 @@ async function isUnfinished(src: ReadonlySource, video: string, text: string): P
   return file.subarray(0, n).equals(whole.subarray(0, n)) || file.every((b) => b === 0);
 }
 
+/** What decides how long a video takes, besides the PC. */
+export function setupOf(s: AppConfig['subtitles']): string {
+  const cloud = chosenCloud(s);
+  const translator = cloud ? [cloud.id, cloud.model] : ['ollama', s?.model ?? MODEL];
+  return JSON.stringify([s?.command ?? DEFAULT_COMMAND, ...translator]);
+}
+
 const SILENT = 'No speech was found in this video.';
 
 /** The parts of whisperjav_run.json that matter here. */

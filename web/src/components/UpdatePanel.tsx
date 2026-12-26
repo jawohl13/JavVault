@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { count, estimate, progressText } from '../lib/format';
 import { useAction, useStatus } from '../lib/hooks';
+import { timeLeftNow } from '../lib/subtitles';
 
 /** Without a total it moves back and forth: busy, but nobody knows for how long. */
 export function ProgressBar({
@@ -47,6 +48,7 @@ export function UpdatePanel() {
   const left = counts.parts - counts.framesDone - counts.framesFailed;
   const { refused, warnings } = job;
   const making = status.subtitles?.now;
+  const makingLeft = status.subtitles ? timeLeftNow(status.subtitles) : null;
 
   return (
     <>
@@ -96,10 +98,10 @@ export function UpdatePanel() {
             </p>
           )}
           {job.summary && <p className="m-0 text-success">{job.summary}</p>}
-          {making && status.subtitles && (
+          {making && (
             <p className="m-0 text-sm text-text-muted">
-              Subtitles are being made. The update starts after this video, within about{' '}
-              {estimate(making.seconds * status.subtitles.speed)}.
+              Subtitles are being made. The update starts after this video
+              {makingLeft !== null && `, within about ${estimate(makingLeft)}`}.
             </p>
           )}
           <button

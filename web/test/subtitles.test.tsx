@@ -117,6 +117,14 @@ describe('choosing titles', () => {
     expect(screen.getByRole('button', { name: 'Make subtitles…' })).toHaveFocus();
   });
 
+  it('gives no time before this PC’s speed is known', async () => {
+    if (state.subtitles) state.subtitles.speed = null;
+    const { user } = await choosing();
+    await user.click(cover('ABC-101'));
+    expect(bar().getByText('How long it takes is known after the first video.')).toBeVisible();
+    expect(bar().queryByText(/Takes about/)).toBeNull();
+  });
+
   it('ticks with a click, a range with Shift, and queues them', async () => {
     const { user } = await choosing();
     await user.click(cover('ABC-101'));
@@ -282,6 +290,14 @@ describe('the title page', () => {
     await waitFor(() => expect(posted('/subtitles/carry-on')).toHaveLength(1));
   });
 
+  it('gives no time before this PC’s speed is known', async () => {
+    state.subtitles = subtitleList([], { speed: null });
+    await page({ noEnglishSeconds: 4200 }, [false]);
+    expect(screen.getByTestId('title-subtitles')).toHaveTextContent(
+      /^There are no English subtitles yet\.$/,
+    );
+  });
+
   it('shows what went wrong', async () => {
     state.subtitles = subtitleList([
       queuedVideo(1, { title: 'ABC-101', part: 2, parts: 2, state: 'look', reason: 'No speech.' }),
@@ -305,7 +321,7 @@ describe('the title page', () => {
 
 describe('the queue', () => {
   const now = { ...queuedVideo(1, { title: 'ABC-103', name: 'ABC-103', parts: 2 }) };
-  const work = { ...now, step: 'translating' as const, done: 120, total: 191 };
+  const work = { ...now, step: 'translating' as const, done: 120, total: 191, elapsed: 0 };
 
   it('shows the work, what waits per title, and what needs a look', async () => {
     state.subtitles = subtitleList(
@@ -335,6 +351,26 @@ describe('the queue', () => {
     await waitFor(() => expect(posted('/subtitles/retry')).toEqual([{ ids: [5] }, {}]));
     await user.click(screen.getByRole('button', { name: 'Remove DSVR-101' }));
     await waitFor(() => expect(posted('/subtitles/remove')).toEqual([{ ids: [3, 4] }]));
+  });
+
+  it.each([
+    [180, 7],
+    [900, 5], // longer than expected: only the next one is left
+  ])('counts down while a video is made (%i s: %i min)', async (elapsed, min) => {
+    const items = [now, queuedVideo(2, { ...now, id: 2, part: 2 })];
+    state.subtitles = subtitleList(items, { now: { ...work, elapsed } });
+    open('/queue');
+    expect(await screen.findByText(`0 of 2 videos done · about ${min} min left.`)).toBeVisible();
+  });
+
+  it('gives no time before this PC’s speed is known', async () => {
+    const items = [now, queuedVideo(2)];
+    state.subtitles = subtitleList(items, { now: work, speed: null });
+    open('/queue');
+    expect(
+      await screen.findByText('0 of 2 videos done. The time left is known after this video.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/about/)).toBeNull();
   });
 
   it('stops, and carries on', async () => {

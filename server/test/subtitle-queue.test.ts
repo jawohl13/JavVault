@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listTitles } from '../src/db/library-repo.js';
-import { englishMade, lookForEnglish } from '../src/db/subtitle-repo.js';
+import { englishMade, lookForEnglish, measured, subtitleSpeed } from '../src/db/subtitle-repo.js';
 import { InvalidSettingError, readSettings } from '../src/fs/settings.js';
 import { runSync } from '../src/pipeline/sync.js';
 import { createApp, type SubtitlePrograms } from '../src/server/app.js';
@@ -351,6 +351,69 @@ describe('The queue', () => {
     await call('/add', { titles: ['DSVR-103'] });
     await finished();
     expect(states()).toEqual(['DSVR-103/1 done']);
+  });
+});
+
+describe('How long it takes', () => {
+  const times = () =>
+    f.deps.db.prepare('SELECT count(*) FROM subtitle_times').pluck().get() as number;
+
+  it('is known after one video, also in a new round and after a restart', async () => {
+    expect(queue.status().speed).toBeNull();
+    await call('/add', { titles: ['DSVR-101'] });
+    await finished();
+    const { speed } = queue.status();
+    expect(speed).toBeGreaterThan(0);
+    await queue.halt();
+    queue = new SubtitleQueue({ ...f.deps, jobs, tools });
+    expect(queue.status().speed).toBe(speed);
+    const w = slow();
+    queue.resume();
+    queue.add(['DSVR-103']);
+    await vi.waitFor(() => expect(w.started).toHaveBeenCalled());
+    expect(queue.status()).toMatchObject({ speed, now: { elapsed: expect.any(Number) } });
+    w.finish();
+    await finished();
+    expect(times()).toBe(2);
+  });
+
+  it('is measured again for another translator, model or command', async () => {
+    await call('/add', { titles: ['DSVR-101'] });
+    await finished();
+    const { speed } = queue.status();
+    for (const how of [
+      { model: 'gemma3:4b' },
+      { provider: 'deepl' as const },
+      { command: 'whisperjav\n--other' },
+    ]) {
+      await queue.change(how);
+      expect(queue.status().speed).toBeNull();
+      await queue.change({ model: undefined, provider: undefined, command: undefined });
+      expect(queue.status().speed).toBe(speed);
+    }
+  });
+
+  it('doesn’t count a video that only had to be translated, or that failed', async () => {
+    const { translate } = tools;
+    tools.translate = async () => Promise.reject(new Error('broken'));
+    await call('/add', { titles: ['DSVR-101'] });
+    await finished();
+    tools.translate = translate;
+    await call('/retry', {});
+    await finished();
+    expect(states()).toEqual(['DSVR-101/1 done']);
+    expect(times()).toBe(0);
+  });
+
+  it('goes by the last 20 videos', () => {
+    const { db } = f.deps;
+    measured(db, 'a', 100, 9000);
+    measured(db, 'b', 100, 50);
+    measured(db, 'a', 0, 10); // its length isn't known
+    for (let i = 0; i < 20; i++) measured(db, 'a', 100, 10);
+    expect(subtitleSpeed(db, 'a')).toBeCloseTo(0.1);
+    expect(subtitleSpeed(db, 'b')).toBe(0.5);
+    expect(times()).toBe(21);
   });
 });
 

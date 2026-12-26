@@ -80,5 +80,15 @@ export function waitingFor(s: SubtitleStatus): string | null {
   return `${why} It carries on by itself.`;
 }
 
-/** Seconds of work that is waiting already. */
-export const queueTime = (s: SubtitleStatus): number => s.secondsLeft * s.speed;
+/** Seconds until the video being worked on is done; null: not known yet. */
+export function timeLeftNow({ now, speed }: SubtitleStatus): number | null {
+  if (speed === null) return null;
+  return now ? Math.max(0, now.seconds * speed - (now.elapsed || 0)) : 0;
+}
+
+/** Seconds of work that is waiting already; null: not known yet. */
+export function queueTime(s: SubtitleStatus): number | null {
+  const now = timeLeftNow(s);
+  if (now === null || s.speed === null) return null;
+  return Math.max(0, s.secondsLeft - (s.now?.seconds ?? 0)) * s.speed + now;
+}

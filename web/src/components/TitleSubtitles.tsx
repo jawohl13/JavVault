@@ -93,7 +93,10 @@ export function TitleSubtitles({
         </button>
       );
       const missing = t.files.flatMap((f, i) => (f.english ? [] : [i + 1]));
-      const time = ` Making them takes about ${estimate(t.noEnglishSeconds * status.speed)}.`;
+      const time =
+        status.speed === null
+          ? ''
+          : ` Making them takes about ${estimate(t.noEnglishSeconds * status.speed)}.`;
       if (again) {
         const problems = queue?.items.filter((i) => i.title === t.id && i.state === 'look') ?? [];
         line = problems.map((i) => (

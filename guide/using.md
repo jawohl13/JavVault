@@ -59,8 +59,9 @@ translates it. This is for Windows only and off at first.
 3. Tick the folders where JavVault may save subtitles.
 4. Press **Make subtitles…** in the library and click the covers, or use the button on a title's page.
 
-Videos are done one at a time, each in roughly a seventh of its length, and the queue carries on after a
-restart.
+Videos are done one at a time, and the queue carries on after a restart. How long one takes depends on your PC,
+the translator and how much is said. JavVault measures that, so it shows a time after the first video. When you
+change the translator, its model or the WhisperJAV command, it measures again.
 
 ### Choose a translator
 

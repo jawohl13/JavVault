@@ -129,7 +129,10 @@ function headline(d: SubtitleList): string {
   if (why && waiting) return why;
   if (waiting) {
     const total = plural(waiting + done + look + skipped, 'video');
-    return `${count(done)} of ${total} done · about ${estimate(queueTime(d))} left.`;
+    const left = queueTime(d);
+    return left === null
+      ? `${count(done)} of ${total} done. The time left is known after ${d.now ? 'this' : 'the next'} video.`
+      : `${count(done)} of ${total} done · about ${estimate(left)} left.`;
   }
   if (!done && !look && !skipped) return 'Nothing in the queue.';
   return [
@@ -316,8 +319,9 @@ export function SubtitleQueue() {
             <Row key={first.id}>
               <TitleLink item={first} />
               <span className="min-w-0 flex-1 text-sm text-text-muted">
-                {plural(videos.length, 'video')} · about{' '}
-                {estimate(videos.reduce((s, v) => s + v.seconds, 0) * data.speed)}
+                {plural(videos.length, 'video')}
+                {data.speed !== null &&
+                  ` · about ${estimate(videos.reduce((s, v) => s + v.seconds, 0) * data.speed)}`}
               </span>
               <button
                 type="button"
